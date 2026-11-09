@@ -1099,10 +1099,10 @@ describe("끝내기", () => {
     throw new Error("둘 수가 없는 국면: " + fen);
   }
 
-  /** 열린 국면에서 내 수를 하나 둔다(합법수가 와서 기물을 집을 수 있을 때까지 기다린 뒤). */
-  async function 내가둠(p: EndgamePosition) {
+  /** 열린 국면에서 내 수를 하나 둔다(합법수가 와서 기물을 집을 수 있을 때까지 기다린 뒤). 수를 주지 않으면 시작 국면의 내수. */
+  async function 내가둠(p: EndgamePosition, move = 내수(p.fen)) {
     await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
-    const { from, to } = 내수(p.fen);
+    const { from, to } = move;
     drag(from, to);
     await waitFor(() => expect(piece(to)).not.toBeNull());
   }
@@ -1174,7 +1174,36 @@ describe("끝내기", () => {
     expect(screen.getByText(/1개 깸/)).toBeTruthy();
   });
 
-  it("힌트나 무르기를 쓴 판은 이뤄도 깬 국면으로 남기지 않는다", async () => {
+  it("무르기를 쓴 판은 이뤄도 깬 국면으로 남기지 않는다", async () => {
+    // 둘째 국면을 쓴다. 첫 국면에서는 가짜 엔진의 AI 가 궁을 궁성 밖으로 옮겨, 그 뒤 국면이 틀린 국면이 된다.
+    const 국면 = positionsOf("endgame")[1];
+    await start();
+    메뉴("끝내기");
+    국면열기(국면);
+    const 시작자리 = Object.keys(parseFen(국면.fen).board).sort().join(",");
+    const 첫수 = 내수(국면.fen);
+    const 앞답 = engine().answers.length;
+    await 내가둠(국면);
+    await waitFor(() => expect(engine().answers.length).toBeGreaterThan(앞답), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText("내 차례")).toBeTruthy(), { timeout: 3000 });
+
+    // 무르기로 시작 국면까지 되감고, [끝으로]로 같은 자리에 돌아온다. 되짚은 자리에서 두지 않으므로 이 판에
+    // 남는 것은 무르기를 쓴 것 하나다.
+    fireEvent.click(screen.getByRole("button", { name: "무르기" }));
+    expect(자리들()).toBe(시작자리);
+    fireEvent.click(screen.getByRole("button", { name: "끝으로" }));
+    expect(자리들()).not.toBe(시작자리);
+
+    // 내 둘째 수(첫 수를 되돌리는 수) 뒤 국면을 외통으로 만든다.
+    engine().probeAnswer = (ref) => (ref.moves.length === 3 ? { legal: [], checkers: ["a1"] } : null);
+    await 내가둠(국면, { from: 첫수.to, to: 첫수.from });
+    await waitFor(() => expect(screen.getByText("목표를 이뤘습니다.")).toBeTruthy());
+    expect(screen.getByText("외통입니다. 2수 만에 이겼습니다.")).toBeTruthy();
+    expect(screen.getByText("힌트나 무르기를 써서 깬 국면으로 남기지 않습니다.")).toBeTruthy();
+    expect(깬기록()).toBeNull();
+  });
+
+  it("힌트를 쓴 판은 이뤄도 깬 국면으로 남기지 않는다", async () => {
     await start();
     메뉴("끝내기");
     국면열기(첫국면());
