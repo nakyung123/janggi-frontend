@@ -18,7 +18,6 @@ import {
   goalState,
   isClearedRecord,
   mergeCleared,
-  mySideOf,
   nextOf,
   positionsOf,
   titleOf,
@@ -207,9 +206,39 @@ async function problemsOf(list: readonly EndgamePosition[], engine: Engine): Pro
     if (got.legal.filter((m) => !isPass(m)).length === 0) problems.push(`${where}: 둘 수가 없음`);
     const status = gameStatus({ position, legal: new Set(got.legal), checkers: got.checkers, ready: true, plies: 0, ...variantRules(p.variant), passesInRow: 0 });
     if (status.kind !== "playing") problems.push(`${where}: 시작 국면 판정이 ${status.kind}`);
-    if (mySideOf(p) !== position.turn) problems.push(`${where}: 둘 차례가 내 쪽이 아님`);
+    for (const s of sideProblems(p)) problems.push(`${where}: ${s}`);
   }
   return problems;
+}
+
+/** 스크립트가 데이터의 check 에 적는 확인 결과. 평가와 수는 시작 국면의 둘 차례(내 쪽)에서 본 것이다. */
+interface CheckRecord {
+  eval: string;
+  games: { end: string; myMoves: number; aiMoves: number }[];
+}
+
+/**
+ * 확인 기록이 둘 차례를 내 쪽으로 둔 판인지 본다. 데이터에는 내 쪽을 따로 적은 칸이 없고 화면은 FEN 의
+ * 둘 차례를 내 쪽으로 쓴다. 그래서 그 쪽으로 둔 확인 기록이 목표와 맞는지 견준다.
+ * - 이기기: 깊은 평가가 내 쪽에 앞서고(외통 값이나 cp 가 양수), 세 판 모두 내가 마지막 수로 외통을 걸었다
+ *   (내가 먼저 두므로 내 수 = AI 수 + 1).
+ * - 버티기: 세 판 모두 AI 가 목표 수만큼 두고 멈췄다(내 수 = AI 수 = n). 외통을 당한 판이 없다.
+ */
+function sideProblems(p: EndgamePosition): string[] {
+  const c = p.check as CheckRecord;
+  const out: string[] = [];
+  const value = Number(c.eval.split(" ")[1]);
+  if (p.goal.kind === "win") {
+    if (!(value > 0)) out.push(`깊은 평가가 둘 차례 쪽에 앞서지 않음(${c.eval})`);
+    for (const g of c.games)
+      if (g.end !== "checkmate" || g.myMoves !== g.aiMoves + 1)
+        out.push(`확인 판이 둘 차례 쪽의 외통이 아님(${g.end}, 내 수 ${g.myMoves}, AI 수 ${g.aiMoves})`);
+  } else {
+    for (const g of c.games)
+      if (g.end !== "cap" || g.aiMoves !== p.goal.n || g.myMoves !== g.aiMoves)
+        out.push(`확인 판이 둘 차례 쪽이 버틴 판이 아님(${g.end}, 내 수 ${g.myMoves}, AI 수 ${g.aiMoves})`);
+  }
+  return out;
 }
 
 describe("데이터", () => {
@@ -238,6 +267,17 @@ describe("데이터", () => {
       { ...first, fen: withoutKing(first.fen) },
       { ...first, goal: { ...first.goal, n: first.goal.n + 1 } },
     ];
+    // 확인 기록이 둘 차례 쪽으로 둔 판과 맞지 않는 사본. 국면·목표·id 는 그대로라 이 검사에만 걸린다.
+    const firstCheck = first.check as CheckRecord;
+    const lost = { ...first, check: { ...firstCheck, eval: "mate -1", games: firstCheck.games.map((g) => ({ ...g, myMoves: 0, aiMoves: 1 })) } };
+    const hold = ENDGAMES.find((p) => p.goal.kind === "hold")!;
+    const holdCheck = hold.check as CheckRecord;
+    const mated = { ...hold, check: { ...holdCheck, games: [{ ...holdCheck.games[0], end: "checkmate", aiMoves: 12, myMoves: 12 }] } };
+    expect(await problemsOf([lost, mated], engine)).toEqual([
+      `${lost.group} ${lost.id}: 깊은 평가가 둘 차례 쪽에 앞서지 않음(mate -1)`,
+      ...firstCheck.games.map(() => `${lost.group} ${lost.id}: 확인 판이 둘 차례 쪽의 외통이 아님(checkmate, 내 수 0, AI 수 1)`),
+      `${mated.group} ${mated.id}: 확인 판이 둘 차례 쪽이 버틴 판이 아님(checkmate, 내 수 12, AI 수 12)`,
+    ]);
     const found = await problemsOf(broken, engine);
     expect(found.some((p) => p.includes("id"))).toBe(true);
     expect(found.some((p) => p.includes("국면 검사"))).toBe(true);
