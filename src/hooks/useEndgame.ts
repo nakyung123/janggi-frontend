@@ -101,7 +101,10 @@ export interface EndgameBoard {
   position: Position;
   view: EndgameBoardView;
   controls: EndgameControls;
-  /** AI 가 둘 차례이고 판이 끝나지 않았다. */
+  /**
+   * AI 가 둘 차례이고 판이 끝나지 않았다. 그 국면의 판정 답(합법수·장군)을 받은 뒤에만 참이다 - 받기
+   * 전에는 내 수가 외통이었는지 몰라서, 외통을 건 수 뒤에 "생각 중" 이 잠깐 섰다.
+   */
   thinking: boolean;
   /** 지금 국면의 판정(장군 등). 엔진 답을 받기 전에는 "playing". */
   status: GameStatus;
@@ -410,7 +413,7 @@ export function useEndgame(options: Options): EndgameBoard {
     position,
     view,
     controls,
-    thinking: aiTurn && !goal.done,
+    thinking: aiTurn && probed && !goal.done,
     status,
     goal,
     result,

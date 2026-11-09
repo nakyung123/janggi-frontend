@@ -1234,6 +1234,36 @@ describe("끝내기", () => {
     expect(깬기록()).toEqual({ cleared: [첫국면().id] });
   });
 
+  it("내 수 뒤 판정 답을 받기 전에는 AI가 생각 중이라고 적지 않는다", async () => {
+    await start();
+    메뉴("끝내기");
+    국면열기(첫국면());
+    // AI 의 탐색 답은 늦게 오게 둔다. 판정 답을 붙잡은 동안 AI 가 두지 않게.
+    engine().searchMs = 5000;
+    engine().holdProbe = (ref) => ref.moves.length === 1;
+
+    // 외통을 거는 수: 판정 답 전에는 "AI 차례" 이고, 답이 오면 생각 중을 거치지 않고 결과가 선다.
+    첫수뒤외통();
+    await 내가둠(첫국면());
+    expect(screen.getByText("AI 차례")).toBeTruthy();
+    expect(screen.queryByText("AI가 생각 중…")).toBeNull();
+    engine().holdProbe = null;
+    await act(async () => engine().releaseProbes());
+    await waitFor(() => expect(screen.getByText("목표를 이뤘습니다.")).toBeTruthy());
+    expect(screen.queryByText("AI가 생각 중…")).toBeNull();
+
+    // 외통이 아닌 수: 판정 답 전에는 "AI 차례", 답이 오면 "AI가 생각 중…".
+    fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
+    engine().probeAnswer = null;
+    engine().holdProbe = (ref) => ref.moves.length === 1;
+    await 내가둠(첫국면());
+    expect(screen.getByText("AI 차례")).toBeTruthy();
+    expect(screen.queryByText("AI가 생각 중…")).toBeNull();
+    engine().holdProbe = null;
+    await act(async () => engine().releaseProbes());
+    await waitFor(() => expect(screen.getByText("AI가 생각 중…")).toBeTruthy());
+  });
+
   it("다른 탭이 남긴 기록을 지우지 않고, 깨진 기록이면 빈 기록으로 시작한다", async () => {
     localStorage.setItem("janggi:endgame-cleared", "[1,2]");
     await start();
