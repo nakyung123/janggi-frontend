@@ -1152,7 +1152,7 @@ describe("끝내기", () => {
     expect(engine().getOptions()).toMatchObject({ multiPV: 1, variant: "janggi", skill: 20 });
   }, 15_000);
 
-  it("이룬 판은 깬 국면으로 남고, 기보 목록·결과 창·측정에는 가지 않는다", async () => {
+  it("이룬 판은 깬 국면으로 남고 기보 목록·결과 창·측정에는 가지 않으며, 두다가 다른 메뉴에 갔다 오면 목록이다", async () => {
     await start();
     const 앞기보 = localStorage.getItem("janggi:games");
     메뉴("끝내기");
@@ -1168,10 +1168,19 @@ describe("끝내기", () => {
     expect(보낸횟수("game_end") + 보낸횟수("first_move") + 보낸횟수("game_start")).toBe(0);
     expect(깬기록()).toEqual({ cleared: [첫국면().id] });
 
-    // 목록으로 돌아가면 깬 표시가 선다. 다른 메뉴에 갔다 와도 목록이다(두던 국면은 끝난다).
+    // 목록으로 돌아가면 깬 표시가 선다.
     fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
     expect(screen.getByRole("button", { name: new RegExp(`^1번 .*, 깸$`) })).toBeTruthy();
     expect(screen.getByText(/1개 깸/)).toBeTruthy();
+
+    // 두는 중에 다른 메뉴에 갔다 오면 목록이다(두던 국면은 끝난다).
+    국면열기(positionsOf("endgame")[1]);
+    expect(screen.getByRole("button", { name: "목록으로" })).toBeTruthy();
+    메뉴("대국");
+    메뉴("끝내기");
+    expect(screen.getByRole("heading", { level: 2, name: "끝내기" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "목록으로" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^2번 / })).toBeTruthy();
   });
 
   it("무르기를 쓴 판은 이뤄도 깬 국면으로 남기지 않는다", async () => {
