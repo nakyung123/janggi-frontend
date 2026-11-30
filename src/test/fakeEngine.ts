@@ -56,10 +56,15 @@ export class FakeEngine {
    */
   probeAnswer: ((ref: PositionRef) => Partial<PositionProbe> | null) | null = null;
 
+  /** 탐색이 내놓을 수를 바꿔치기한다. null 이면 가짜 규칙이 낸 수를 쓴다. searchmoves 를 지키지 않는다. */
+  bestAnswer: ((ref: PositionRef) => string | null) | null = null;
+
   // --- 기록 ------------------------------------------------------------------
 
   /** 탐색을 시작한 국면의 열쇠(positionKey), 시작한 차례대로. */
   searches: string[] = [];
+  /** 탐색을 시작할 때 받은 한도, 시작한 차례대로. */
+  limits: SearchLimits[] = [];
   /** 탐색을 끝내고 내놓은 수, 내놓은 차례대로. */
   answers: string[] = [];
 
@@ -73,7 +78,9 @@ export class FakeEngine {
     this.holdProbe = null;
     this.illegalAt = null;
     this.probeAnswer = null;
+    this.bestAnswer = null;
     this.searches = [];
+    this.limits = [];
     this.answers = [];
     this.held = [];
     this.gen++;
@@ -126,12 +133,13 @@ export class FakeEngine {
   }
 
   /** 탐색. searchMs 뒤에 둘 수를 한 번 알린다. 그 전에 stop 하면 알리지 않는다. */
-  analyze(ref: PositionRef, _limits: SearchLimits, onUpdate: (snap: AnalysisSnapshot) => void): void {
+  analyze(ref: PositionRef, limits: SearchLimits, onUpdate: (snap: AnalysisSnapshot) => void): void {
     this.searches.push(positionKey(ref));
+    this.limits.push(limits);
     const gen = ++this.gen;
     setTimeout(() => {
       if (gen !== this.gen) return;
-      const move = bestMove(positionOf(ref));
+      const move = this.bestAnswer?.(ref) ?? bestMove(positionOf(ref), limits.searchmoves);
       if (move) this.answers.push(move);
       onUpdate(snapshotOf(move));
     }, this.searchMs);
@@ -182,9 +190,9 @@ function legalMoves(pos: Position): string[] {
   return moves;
 }
 
-function bestMove(pos: Position): string | null {
+function bestMove(pos: Position, allowed?: string[]): string | null {
   return (
-    legalMoves(pos).find((m) => {
+    (allowed ?? legalMoves(pos)).find((m) => {
       const { from, to } = splitMove(m);
       return from !== to;
     }) ?? null

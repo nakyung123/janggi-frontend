@@ -13,8 +13,11 @@ import { splitMove } from "../janggi/notation";
 import { sideOf } from "../janggi/pieces";
 
 interface Options {
-  /** 엔진이 알려 준 이 국면의 합법수(a4a5 꼴). */
+  /** 이 국면에서 둘 수 있는 수(a4a5 꼴). 되풀이로 막힌 수는 빠져 있다. */
   legal: ReadonlySet<string>;
+  /** 되풀이로 막힌 수. 두려 하면 두지 않고 onBanned 를 부른다. */
+  banned: string | null;
+  onBanned: () => void;
   position: Position;
   /** 집어 든 기물의 자리 */
   selected: Square | null;
@@ -44,7 +47,7 @@ export interface BoardTouch {
 }
 
 export function useBoardTouch(options: Options): BoardTouch {
-  const { legal, position, selected, setSelected, canTouch, pushMove } = options;
+  const { legal, banned, onBanned, position, selected, setSelected, canTouch, pushMove } = options;
 
   /** 기물 자리 → 그 기물이 갈 수 있는 자리들. 엔진이 알려 준 합법수에서 만든다. */
   const legalFrom = useMemo(() => {
@@ -61,15 +64,22 @@ export function useBoardTouch(options: Options): BoardTouch {
 
   const targets = selected ? (legalFrom.get(selected) ?? []) : [];
 
-  /** 집어 들 수 있는 기물. 둘 차례인 쪽의 기물이고 갈 곳이 있어야 한다. */
+  /** 집어 들 수 있는 기물. 둘 차례인 쪽의 기물이고 갈 곳(막힌 자리도)이 있어야 한다. */
   const canPick = (square: Square): boolean => {
     const piece = position.board[square];
     return (
       canTouch &&
       piece !== undefined &&
       sideOf(piece) === position.turn &&
-      legalFrom.has(square)
+      (legalFrom.has(square) || (banned !== null && splitMove(banned).from === square))
     );
+  };
+
+  /** 막힌 수를 두려 했으면 알리고 참을 돌려준다. 집은 기물은 그대로 둔다 - 다른 자리로 가라는 뜻이다. */
+  const refuse = (from: Square, to: Square): boolean => {
+    if (banned === null || from + to !== banned) return false;
+    onBanned();
+    return true;
   };
 
   const passSquare = useMemo(() => {
@@ -91,6 +101,7 @@ export function useBoardTouch(options: Options): BoardTouch {
         pushMove(selected, square);
         return;
       }
+      if (selected && refuse(selected, square)) return;
       if (canPick(square)) {
         const picking = selected !== square;
         setSelected(picking ? square : null);
@@ -105,7 +116,7 @@ export function useBoardTouch(options: Options): BoardTouch {
     onMove: (from, to) => {
       if (!canTouch) return;
       if (legalFrom.get(from)?.includes(to)) pushMove(from, to, false);
-      else setSelected(null);
+      else if (!refuse(from, to)) setSelected(null);
     },
 
     pass: () => {

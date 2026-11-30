@@ -70,6 +70,7 @@ import { hangulHistory, movesOf, nextEntry, startHistory } from "./janggi/histor
 import { arrowOf, splitMove } from "./janggi/notation";
 import type { PieceChar, PieceType, Side } from "./janggi/pieces";
 import { sideOf } from "./janggi/pieces";
+import { repeatCandidate, withoutRepeat } from "./janggi/repetition";
 import { bestArrowOf } from "./janggi/review";
 import type { SavedGame } from "./janggi/savedGame";
 import { isSavedGame } from "./janggi/savedGame";
@@ -309,17 +310,29 @@ export default function App() {
     if (engine && !review.running) void engine.setOptions(options);
   }, [engine, options, review.running]);
 
+  /** 현대(카카오) 규칙에서 세 번째로 같은 수가 될 수. 두는 판에서만 본다(연 판은 이미 둔 것이다). */
+  const repeat = useMemo(
+    () =>
+      mode === "play" && variant === "janggimodern"
+        ? repeatCandidate(positionRef.startFen, positionRef.moves)
+        : null,
+    [mode, variant, positionRef]
+  );
+
   /*
    * 국면마다 엔진에 합법수·장군을 묻고(probed 가 되면 답이 온 것), 엔진 차례면 둘 수를
-   * 찾는다(snapshot.bestmove).
+   * 찾는다(snapshot.bestmove). 되풀이로 막힌 수(banned)가 있으면 그 수를 빼고 찾는다.
    */
-  const { snapshot, legal, checkers, probed } = useAnalysis(
+  const { snapshot, legal, checkers, banned, probed } = useAnalysis(
     engine,
     positionRef,
     !review.running && engineTurn,
     searchLimits,
-    optionsKey
+    optionsKey,
+    repeat
   );
+  /** 실제로 둘 수 있는 수. 판이 끝났는지(gameStatus)는 빼기 전의 legal 로 본다. */
+  const playable = useMemo(() => withoutRepeat(legal, banned), [legal, banned]);
 
   // --- 판정 ------------------------------------------------------------
 
@@ -527,7 +540,15 @@ export default function App() {
     if (!engineTurn || over) return;
     if (!snapshot || snapshot.running || !snapshot.bestmove) return;
     if (playedFor.current === key) return;
-    const { from, to } = splitMove(snapshot.bestmove);
+    /*
+     * 막힌 수를 빼고 찾게 했으므로 나오지 않아야 한다. 그래도 나오면 두지 않는다. 규칙을
+     * 어긴 수를 두거나 판이 멈추는 것보다, 둘 수 있는 첫 수(한수쉼은 맨 뒤)를 두는 편이 낫다.
+     */
+    const answer =
+      snapshot.bestmove === banned
+        ? [...playable].sort((a, b) => Number(arrowOf(a) === null) - Number(arrowOf(b) === null))[0]
+        : snapshot.bestmove;
+    const { from, to } = splitMove(answer ?? "");
     if (!from || !to) return;
 
     // 약한 급수는 2천 노드만 보고 끝나 눈 깜짝할 새에 둔다. 최소한의 뜸(MIN_THINK_MS)을 들인다.
@@ -536,7 +557,7 @@ export default function App() {
       pushMove(from, to);
     }, MIN_THINK_MS);
     return () => window.clearTimeout(timer);
-  }, [engineTurn, snapshot, positionRef, pushMove, over]);
+  }, [engineTurn, snapshot, positionRef, pushMove, over, banned, playable]);
 
   // --- 기보 오가기 --------------------------------------------------------
 
@@ -610,7 +631,12 @@ export default function App() {
 
   /** 집고·끌고·한수쉼. 엔진이 알려 준 합법수를 '이 기물은 어디로 가나' 로 바꾼다. */
   const touch = useBoardTouch({
-    legal,
+    legal: playable,
+    banned,
+    onBanned: () => {
+      callouts.say("되풀이!");
+      setNotice("같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요.");
+    },
     position,
     selected,
     setSelected,
