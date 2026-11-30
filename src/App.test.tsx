@@ -319,7 +319,7 @@ describe("같은 수 되풀이(현대 규칙)", () => {
   it("세 번째 같은 수는 두어지지 않고, 판 위와 화면 읽기로 까닭을 알린다", async () => {
     await startAt(두번왕복, "janggimodern");
     막힌자리를끌기();
-    expect(외침()).toBe("되풀이!");
+    expect(외침()).toBe("반복 금지");
     expect(안내()).toContain("같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요.");
     expect(piece("a1")).not.toBeNull();
     expect(piece("a2")).toBeNull();
@@ -333,7 +333,7 @@ describe("같은 수 되풀이(현대 규칙)", () => {
     const a2 = document.querySelector('.hit[data-square="a2"]')!;
     expect(a2.classList.contains("active")).toBe(false);
     fireEvent.pointerUp(a2, { ...pointOf("a2"), pointerId: 1 });
-    expect(외침()).toBe("되풀이!");
+    expect(외침()).toBe("반복 금지");
     expect(piece("a1")).not.toBeNull();
   });
 
@@ -385,7 +385,7 @@ describe("같은 수 되풀이(현대 규칙)", () => {
     act(() => engine().releaseProbes());
     await started;
     막힌자리를끌기();
-    expect(외침()).toBe("되풀이!");
+    expect(외침()).toBe("반복 금지");
   });
 
   it("무르면 제한이 다시 계산된다", async () => {
@@ -395,7 +395,7 @@ describe("같은 수 되풀이(현대 규칙)", () => {
     await waitFor(() => expect(piece("c4")).not.toBeNull());
     await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
     막힌자리를끌기();
-    expect(외침()).toBe("되풀이!");
+    expect(외침()).toBe("반복 금지");
     expect(piece("a1")).not.toBeNull();
 
     // 한 번 더 무르면 되풀이 앞이다. 차가 a2 에 있고 돌아가는 수(a2a1)는 막히지 않는다.
@@ -411,7 +411,7 @@ describe("같은 수 되풀이(현대 규칙)", () => {
     engine().probeAnswer = (ref) => (ref.moves.length === 8 ? { legal: ["a1a2", "e2e2"] } : null);
     await startAt(두번왕복, "janggimodern");
     막힌자리를끌기();
-    expect(외침()).toBe("되풀이!");
+    expect(외침()).toBe("반복 금지");
     expect(document.querySelector(".dialog.result")).toBeNull();
     expect(passButton().disabled).toBe(false);
     fireEvent.click(passButton());

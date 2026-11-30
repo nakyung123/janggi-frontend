@@ -634,7 +634,7 @@ export default function App() {
     legal: playable,
     banned,
     onBanned: () => {
-      callouts.say("되풀이!");
+      callouts.say("반복 금지");
       setNotice("같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요.");
     },
     position,
