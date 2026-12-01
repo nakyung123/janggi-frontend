@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { noteTrouble } from "../report/errors";
 import { track } from "../report/events";
+import type { RepeatCandidate } from "../janggi/repetition";
+import { withoutRepeat } from "../janggi/repetition";
 import { JanggiEngine } from "./engine";
 import type {
   AnalysisSnapshot,
@@ -146,8 +148,31 @@ export interface AnalysisState {
   legal: Set<string>;
   /** 지금 궁을 노리는 기물들의 자리. 비어 있지 않으면 장군 */
   checkers: string[];
+  /** 되풀이로 막힌 수(현대 규칙). legal 에는 들어 있다 - 판이 끝났는지는 빼기 전 목록으로 본다. */
+  banned: string | null;
   /** 이 국면에 대한 엔진 응답을 받았는지. 받기 전에는 대국 종료로 판정하면 안 된다. */
   probed: boolean;
+}
+
+/**
+ * 되풀이 후보를 정말 막을지. 되풀이하는 동안 한 번이라도 장군을 받고 있었으면 막지 않는다.
+ * 지난 국면의 장군은 엔진에 다시 묻는다(후보가 있을 때만이라 드물다).
+ * 그 수밖에 없으면 막지 않는다. 둘 수가 없는 판을 앱이 만들면 안 된다.
+ */
+async function bannedRepeat(
+  engine: JanggiEngine,
+  ref: PositionRef,
+  repeat: RepeatCandidate,
+  now: { legal: string[]; checkers: string[] }
+): Promise<string | null> {
+  if (!now.legal.includes(repeat.move) || now.legal.length === 1) return null;
+  if (now.checkers.length > 0) return null;
+  for (const ply of repeat.checkPlies) {
+    if (ply === ref.moves.length) continue;
+    const past = await engine.probe({ startFen: ref.startFen, moves: ref.moves.slice(0, ply) });
+    if (past.checkers.length > 0) return null;
+  }
+  return repeat.move;
 }
 
 /**
@@ -160,7 +185,9 @@ export function useAnalysis(
   ref: PositionRef,
   enabled: boolean,
   limits: SearchLimits,
-  optionsKey: string
+  optionsKey: string,
+  /** 되풀이 후보(현대 규칙에서만). 없으면 null. */
+  repeat: RepeatCandidate | null
 ): AnalysisState {
   // 분석 결과에 "어느 국면의 것인지" 꼬리표를 달아 둔다.
   // 국면이 바뀐 직후 낡은 결과가 새 국면의 것으로 읽히면, 엔진이 엉뚱한 수를 둔다.
@@ -181,6 +208,7 @@ export function useAnalysis(
     key: string;
     legal: Set<string>;
     checkers: string[];
+    banned: string | null;
   } | null>(null);
   // 같은 국면이면 같은 문자열. 이걸로 늦게 도착한 결과를 걸러낸다.
   const key = positionKey(ref);
@@ -188,17 +216,24 @@ export function useAnalysis(
   keyRef.current = key;
   const refBox = useRef(ref);
   refBox.current = ref;
+  // 되풀이 후보는 수순과 규칙으로 정해진다. 수순은 key 에 있으니 있고 없음만 더하면 된다.
+  const repeatBox = useRef(repeat);
+  repeatBox.current = repeat;
+  const probeKey = repeat ? key + "|되풀이" : key;
 
   useEffect(() => {
     if (!engine) return;
     let alive = true;
 
     const timer = window.setTimeout(() => {
+      const ref = refBox.current;
+      const repeat = repeatBox.current;
       void engine
-        .probe(refBox.current)
-        .then((r) => {
+        .probe(ref)
+        .then(async (r) => {
+          const banned = repeat ? await bannedRepeat(engine, ref, repeat, r) : null;
           if (!alive) return;
-          setProbe({ key, legal: new Set(r.legal), checkers: r.checkers });
+          setProbe({ key: probeKey, legal: new Set(r.legal), checkers: r.checkers, banned });
         })
         .catch(() => {
           if (!alive) return;
@@ -210,11 +245,21 @@ export function useAnalysis(
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [engine, key]);
+  }, [engine, probeKey]);
+
+  const probed = probe !== null && probe.key === probeKey;
+  const banned = probed ? probe.banned : null;
+  /*
+   * 되풀이 후보가 있으면 합법수를 받은 뒤에 찾는다. 막힌 수를 뺀 목록을 걸어야 하는데, 첫
+   * 질문 때는 합법수가 아직 없다. 후보가 없으면(거의 모든 국면) 기다리지 않는다.
+   */
+  const searching = enabled && (repeat === null || probed);
+  const legalBox = useRef(NO_MOVES);
+  legalBox.current = probed ? probe.legal : NO_MOVES;
 
   useEffect(() => {
     if (!engine) return;
-    if (!enabled) {
+    if (!searching) {
       void engine.stop();
       setTagged(null);
       return;
@@ -224,7 +269,10 @@ export function useAnalysis(
     setTagged(null);
 
     const timer = window.setTimeout(() => {
-      engine.analyze(refBox.current, limits, (snap) => {
+      const bounded = banned
+        ? { ...limits, searchmoves: [...withoutRepeat(legalBox.current, banned)] }
+        : limits;
+      engine.analyze(refBox.current, bounded, (snap) => {
         // 국면이 이미 바뀐 뒤 도착한 늦은 결과는 버린다.
         if (alive && keyRef.current === key) setTagged({ key, snap });
       });
@@ -236,16 +284,16 @@ export function useAnalysis(
       void engine.stop();
     };
     // limits 는 매번 새 객체라 참조로 비교하면 무한 재실행된다. 문자열 키로 묶는다.
-  }, [engine, key, enabled, optionsKey]);
+  }, [engine, key, searching, optionsKey, banned]);
 
   // 지금 국면의 결과일 때만 내보낸다.
   const snapshot = tagged && tagged.key === key ? tagged.snap : null;
-  const probed = probe !== null && probe.key === key;
 
   return {
     snapshot,
     legal: probed ? probe.legal : NO_MOVES,
     checkers: probed ? probe.checkers : NO_CHECKERS,
+    banned,
     probed,
   };
 }

@@ -155,6 +155,8 @@ export function useMateSolve(
 
   const touch = useBoardTouch({
     legal,
+    banned: null, // 문제 풀이에서는 되풀이를 막지 않는다
+    onBanned: () => undefined,
     position,
     selected,
     setSelected,
