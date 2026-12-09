@@ -561,6 +561,8 @@ export class JanggiEngine {
     if (limits.depth) go += " depth " + limits.depth;
     if (limits.nodes) go += " nodes " + limits.nodes;
     if (limits.movetimeMs) go += " movetime " + limits.movetimeMs;
+    // 맨 뒤여야 한다. UCI 에서 searchmoves 뒤의 낱말은 모두 수로 읽힌다.
+    if (limits.searchmoves) go += " searchmoves " + limits.searchmoves.join(" ");
     this.searching = true;
     this.send(go);
 

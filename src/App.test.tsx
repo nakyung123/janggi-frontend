@@ -834,6 +834,286 @@ describe("기보 파일 불러오기", () => {
   });
 });
 
+describe("같은 수 되풀이(현대 규칙)", () => {
+  // 초의 차(a1-a2)와 한의 차(a10-a9)가 두 번씩 오갔다. 다음 a1a2 가 세 번째다.
+  const 두번왕복 = ["a1a2", "a10a9", "a2a1", "a9a10", "a1a2", "a10a9", "a2a1", "a9a10"];
+
+  /** 그 수순까지 둔 판과 규칙을 저장해 두고 App 을 띄운다. */
+  async function startAt(moves: string[], variant: string, mySide = "cho") {
+    const history = startHistory(START_FEN);
+    for (const m of moves) {
+      const { from, to } = splitMove(m);
+      history.push(nextEntry(history[history.length - 1].fen, from, to));
+    }
+    localStorage.setItem(
+      "janggi:game",
+      JSON.stringify({ id: "rep-1", history, cursor: moves.length, resigned: null, flagged: null })
+    );
+    localStorage.setItem("janggi:enginePrefs", JSON.stringify({ threads: 1, hashMb: 16, multiPV: 3, variant }));
+    localStorage.setItem("janggi:mySide", JSON.stringify(mySide));
+    render(<App />);
+    if (mySide === "cho") await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+  }
+  const 외침 = () => document.querySelector(".callout-text")?.textContent ?? null;
+  const 안내 = () => screen.getAllByRole("status").map((e) => e.textContent).join("");
+  const 막힌자리를끌기 = () => drag("a1", "a2");
+
+  it("세 번째 같은 수는 두어지지 않고, 판 위와 화면 읽기로 까닭을 알린다", async () => {
+    await startAt(두번왕복, "janggimodern");
+    막힌자리를끌기();
+    expect(외침()).toBe("반복 금지");
+    expect(안내()).toContain("같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요.");
+    expect(piece("a1")).not.toBeNull();
+    expect(piece("a2")).toBeNull();
+  });
+
+  it("눌러서 둘 때도 막히고, 그 자리는 갈 곳으로 찍히지 않는다", async () => {
+    await startAt(두번왕복, "janggimodern");
+    fireEvent.pointerDown(piece("a1")!, { ...pointOf("a1"), pointerId: 1 });
+    fireEvent.pointerUp(document.querySelector("svg.board")!, { ...pointOf("a1"), pointerId: 1 });
+    expect(외침()).toBeNull();
+    const a2 = document.querySelector('.hit[data-square="a2"]')!;
+    expect(a2.classList.contains("active")).toBe(false);
+    fireEvent.pointerUp(a2, { ...pointOf("a2"), pointerId: 1 });
+    expect(외침()).toBe("반복 금지");
+    expect(piece("a1")).not.toBeNull();
+  });
+
+  it("다른 수는 그대로 둔다", async () => {
+    await startAt(두번왕복, "janggimodern");
+    drag("c4", "c5");
+    await engineReply(1);
+    expect(piece("c5")).not.toBeNull();
+    expect(외침()).toBeNull();
+  });
+
+  it.each(["janggi", "janggitraditional"])("%s 규칙에서는 막지 않는다", async (variant) => {
+    await startAt(두번왕복, variant);
+    막힌자리를끌기();
+    expect(piece("a2")).not.toBeNull();
+    expect(외침()).toBeNull();
+    await engineReply(1);
+    expect(engine().limits.some((l) => "searchmoves" in l)).toBe(false);
+  });
+
+  it("두 번째까지는 현대 규칙에서도 두어진다", async () => {
+    await startAt(두번왕복.slice(0, 4), "janggimodern");
+    막힌자리를끌기();
+    expect(piece("a2")).not.toBeNull();
+    await engineReply(1);
+    expect(engine().limits.some((l) => "searchmoves" in l)).toBe(false);
+  });
+
+  it("되풀이하는 동안 장군을 받은 적이 있으면 막지 않는다", async () => {
+    // 초가 4수째 국면에서 수를 둘 때 장군을 받고 있었다.
+    engine().probeAnswer = (ref) => (ref.moves.length === 4 ? { checkers: ["e5"] } : null);
+    await startAt(두번왕복, "janggimodern");
+    막힌자리를끌기();
+    expect(piece("a2")).not.toBeNull();
+  });
+
+  it("지금 장군을 받고 있으면 막지 않는다", async () => {
+    engine().probeAnswer = (ref) => (ref.moves.length === 8 ? { checkers: ["e5"] } : null);
+    await startAt(두번왕복, "janggimodern");
+    막힌자리를끌기();
+    expect(piece("a2")).not.toBeNull();
+  });
+
+  it("되풀이를 다 확인하기 전에는 둘 수 없다", async () => {
+    engine().holdProbe = (ref) => ref.moves.length === 2;
+    const started = startAt(두번왕복, "janggimodern");
+    await waitFor(() => expect(engine().heldProbes).toBe(1));
+    expect(pickable()).toHaveLength(0);
+    act(() => engine().releaseProbes());
+    await started;
+    막힌자리를끌기();
+    expect(외침()).toBe("반복 금지");
+  });
+
+  it("무르면 제한이 다시 계산된다", async () => {
+    await startAt([...두번왕복, "c4c5", "c7c6"], "janggimodern");
+    const 무르기 = () => fireEvent.click(screen.getByRole("button", { name: /무르기/ }));
+    무르기();
+    await waitFor(() => expect(piece("c4")).not.toBeNull());
+    await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+    막힌자리를끌기();
+    expect(외침()).toBe("반복 금지");
+    expect(piece("a1")).not.toBeNull();
+
+    // 한 번 더 무르면 되풀이 앞이다. 차가 a2 에 있고 돌아가는 수(a2a1)는 막히지 않는다.
+    무르기();
+    await waitFor(() => expect(piece("a2")).not.toBeNull());
+    await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+    drag("a2", "a1");
+    expect(piece("a1")).not.toBeNull();
+    await engineReply(1);
+  });
+
+  it("막힌 수를 빼면 한수쉼뿐이어도 판이 끝나지 않고, 한수쉼을 둘 수 있다", async () => {
+    engine().probeAnswer = (ref) => (ref.moves.length === 8 ? { legal: ["a1a2", "e2e2"] } : null);
+    await startAt(두번왕복, "janggimodern");
+    막힌자리를끌기();
+    expect(외침()).toBe("반복 금지");
+    expect(document.querySelector(".dialog.result")).toBeNull();
+    expect(passButton().disabled).toBe(false);
+    fireEvent.click(passButton());
+    await waitFor(() => expect(engine().searches.length).toBe(1));
+  });
+
+  it("막힌 수밖에 없으면 막지 않는다", async () => {
+    engine().probeAnswer = (ref) => (ref.moves.length === 8 ? { legal: ["a1a2"] } : null);
+    await startAt(두번왕복, "janggimodern");
+    막힌자리를끌기();
+    expect(piece("a2")).not.toBeNull();
+  });
+
+  describe("엔진 차례", () => {
+    it("합법수에서 막힌 수를 뺀 목록으로만, 한 번 찾는다", async () => {
+      await startAt(두번왕복, "janggimodern", "han");
+      await engineReply(1);
+      expect(engine().limits).toHaveLength(1);
+      const searchmoves = engine().limits[0].searchmoves!;
+      expect(searchmoves).not.toContain("a1a2");
+      expect(searchmoves).toContain("a4a5");
+      expect(engine().answers[0]).not.toBe("a1a2");
+    });
+
+    it("합법수를 받기 전에는 찾기를 시작하지 않는다", async () => {
+      // 목록 없이 먼저 찾으면 그 탐색이 막힌 수를 고를 수 있다.
+      engine().holdProbe = (ref) => ref.moves.length === 8;
+      await startAt(두번왕복, "janggimodern", "han");
+      await waitFor(() => expect(engine().heldProbes).toBe(1));
+      await new Promise((r) => setTimeout(r, 400)); // 찾기는 국면이 바뀌고 0.18초 뒤에 시작한다
+      expect(engine().limits).toHaveLength(0);
+      act(() => engine().releaseProbes());
+      await engineReply(1);
+      expect(engine().limits[0].searchmoves).not.toContain("a1a2");
+    });
+
+    it("막지 않는 국면에서는 목록을 걸지 않고 한 번만 찾는다", async () => {
+      await startAt(두번왕복.slice(0, 4), "janggimodern", "han");
+      await engineReply(1);
+      expect(engine().limits).toHaveLength(1);
+      expect("searchmoves" in engine().limits[0]).toBe(false);
+    });
+
+    it("장군을 받은 적이 있어 막지 않을 때도 목록을 걸지 않는다", async () => {
+      engine().probeAnswer = (ref) => (ref.moves.length === 4 ? { checkers: ["e5"] } : null);
+      await startAt(두번왕복, "janggimodern", "han");
+      await engineReply(1);
+      expect("searchmoves" in engine().limits[0]).toBe(false);
+    });
+
+    it("엔진이 막힌 수를 내놓아도 두지 않고 다른 수를 둔다", async () => {
+      engine().bestAnswer = (ref) => (ref.moves.length === 8 ? "a1a2" : null);
+      await startAt(두번왕복, "janggimodern", "han");
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0), { timeout: 3000 });
+      expect(piece("a1")).not.toBeNull();
+      expect(piece("a2")).toBeNull();
+    });
+  });
+
+  describe("연습 판(실수한 곳부터 다시)", () => {
+    /** 이 수순을 둔 지난 판을 기보 탭에서 열고, mistake 번째 수(나의 큰 실수)를 두기 전부터 다시 둔다. */
+    async function 다시둔다(moves: string[], mistake: number, mySide: Side, variant: string) {
+      const history = startHistory(START_FEN);
+      for (const m of moves) {
+        const { from, to } = splitMove(m);
+        history.push(nextEntry(history[history.length - 1].fen, from, to));
+      }
+      const reviewed = moves.map((m, i) =>
+        reviewMove({
+          index: i + 1,
+          mover: i % 2 === 0 ? "cho" : "han",
+          before: parseFen(history[i].fen).board,
+          after: parseFen(history[i + 1].fen).board,
+          played: m,
+          best: i + 1 === mistake ? (i % 2 === 0 ? "c4c5" : "c7c6") : m,
+          replyPv: [],
+          scoreBefore: 0,
+          scoreAfter: i + 1 === mistake ? (i % 2 === 0 ? -8 : 8) : 0,
+          bestGivesCheck: false,
+        })
+      );
+      const game = {
+        id: "reviewed-rep", endedAt: Date.now() - 60_000, mySide, levelId: "k12", levelName: "12급", variant,
+        result: { kind: "resign", winner: mySide === "cho" ? "han" : "cho" }, history, reviewed,
+      };
+      localStorage.setItem("janggi:games", JSON.stringify([game]));
+      // 대국 탭은 표준 규칙이다. 연습 판은 그 판을 둔 규칙을 따른다.
+      await start();
+      fireEvent.click(screen.getByRole("button", { name: /^기보/ }));
+      await waitFor(() => expect(document.querySelectorAll(".game-card")).toHaveLength(1));
+      fireEvent.click(document.querySelector(".game-card")!);
+      await screen.findByRole("button", { name: "다시 복기" });
+      for (let i = moves.length; i > mistake; i--) {
+        fireEvent.click(screen.getByRole("button", { name: /이전/ }));
+      }
+      fireEvent.click(await screen.findByRole("button", { name: "이 수 전부터 다시 두기" }));
+      await waitFor(() => expect(document.querySelector(".panel.practice")).not.toBeNull());
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+    }
+    const 세번째까지 = [...두번왕복, "a1a2", "a10a9"];
+
+    it("앞 수순의 되풀이를 이어 세어, 그 판에서 둔 세 번째 같은 수도 막는다", async () => {
+      await 다시둔다(세번째까지, 9, "cho", "janggimodern");
+      막힌자리를끌기();
+      expect(외침()).toBe("반복 금지");
+      expect(안내()).toContain("같은 수를 세 번 되풀이할 수 없습니다.");
+      expect(piece("a1")).not.toBeNull();
+      expect(piece("a2")).toBeNull();
+    });
+
+    it("표준 규칙으로 둔 판에서는 막지 않는다", async () => {
+      await 다시둔다(세번째까지, 9, "cho", "janggi");
+      막힌자리를끌기();
+      expect(piece("a2")).not.toBeNull();
+      expect(외침()).toBeNull();
+    });
+
+    it("연습을 시작한 뒤 둔 수로 세 번째가 되는 AI 도 그 수를 빼고 찾는다", async () => {
+      // 한(나)의 8번째 수 전부터. 내가 a9a10 을 다시 두면 초(AI)의 a1a2 가 세 번째다.
+      await 다시둔다(세번째까지, 8, "han", "janggimodern");
+      const 앞 = engine().limits.length;
+      drag("a9", "a10");
+      await waitFor(() => expect(engine().limits.length).toBe(앞 + 1));
+      expect(engine().limits[앞].searchmoves).not.toContain("a1a2");
+      expect(engine().limits[앞].searchmoves).toContain("a4a5");
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0), { timeout: 3000 });
+      expect(piece("a2")).toBeNull();
+    });
+
+    it("처음부터 다시 두면 제한이 다시 계산된다", async () => {
+      await 다시둔다(세번째까지, 9, "cho", "janggimodern");
+      drag("c4", "c5");
+      await engineReply(1);
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+      // 그 사이에 다른 수를 두어 되풀이가 끊겼다.
+      fireEvent.click(screen.getByRole("button", { name: "처음부터 다시" }));
+      await waitFor(() => expect(piece("c4")).not.toBeNull());
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+      막힌자리를끌기();
+      expect(외침()).toBe("반복 금지");
+    });
+  });
+
+  it("분석판에서는 현대 규칙이어도 막지 않는다", async () => {
+    await startAt(두번왕복, "janggimodern");
+    fireEvent.click(screen.getAllByRole("button", { name: "분석판" })[0]);
+    const 두어보기 = screen.getByRole("button", { name: "두어 보기" }) as HTMLButtonElement;
+    await waitFor(() => expect(두어보기.disabled).toBe(false));
+    fireEvent.click(두어보기);
+    for (const m of [...두번왕복, "a1a2"]) {
+      const { from, to } = splitMove(m);
+      await waitFor(() => expect(piece(from)!.classList.contains("fixed")).toBe(false));
+      drag(from, to);
+      await waitFor(() => expect(piece(to)).not.toBeNull());
+    }
+    expect(piece("a1")).toBeNull();
+    expect(외침()).toBeNull();
+  }, 15_000);
+});
+
 describe("깔때기 숫자", () => {
   /** 두던 판 하나. 수를 한 개 둔 상태로 저장돼 있다. */
   const 두던판 = JSON.stringify({

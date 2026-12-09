@@ -34,6 +34,11 @@ export interface SearchLimits {
    */
   nodes?: number;
   infinite?: boolean;
+  /**
+   * 이 수들 가운데서만 찾는다. 현대 규칙의 되풀이로 막힌 수가 있을 때만 준다(useEngine.ts).
+   * 없으면 탐색 명령이 이 칸이 생기기 전과 같다.
+   */
+  searchmoves?: string[];
 }
 
 export interface EngineOptions {

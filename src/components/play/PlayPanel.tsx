@@ -24,7 +24,7 @@ import { Dropdown } from "../common/Dropdown";
  */
 export const VARIANT_OPTIONS: { id: Variant; label: string; desc: string }[] = [
   { id: "janggi", label: "표준", desc: "빅장은 점수로 · 200수 뒤 점수로" },
-  { id: "janggimodern", label: "현대(카카오)", desc: "빅장 없음 · 같은 수 되풀이 금지 · 200수 뒤 점수로" },
+  { id: "janggimodern", label: "현대(카카오)", desc: "빅장 없음 · 같은 수 세 번째부터 금지 · 200수 뒤 점수로" },
   { id: "janggitraditional", label: "전통", desc: "빅장은 무승부 · 점수제 없음" },
 ];
 
