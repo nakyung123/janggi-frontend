@@ -98,6 +98,8 @@ export function useSolo(puzzle: SoloPuzzle, onSolve: (id: string) => void): Solo
 
   const touch = useBoardTouch({
     legal,
+    banned: null, // 잡는 수만 두므로 같은 수 되풀이가 생기지 않는다
+    onBanned: () => undefined,
     position: touchView,
     selected,
     setSelected,
