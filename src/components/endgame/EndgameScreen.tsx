@@ -31,7 +31,7 @@ const TEXT: Record<EndgameGroup, { title: string; lead: string }> = {
 const toTop = () => document.scrollingElement?.scrollTo?.(0, 0);
 
 function Screen({ group, endgame: e }: { group: EndgameGroup; endgame: PageProps["endgame"] }) {
-  if (e.open && e.open.group === group) return <EndgamePlay endgame={e} />;
+  if (e.open && e.open.group === group) return <EndgamePlay endgame={e} toTop={toTop} />;
 
   const list = positionsOf(group);
   const done = list.filter((p) => e.cleared.has(p.id)).length;

@@ -28,7 +28,11 @@ function stateText(e: EndgameBoard): string {
   return e.status.kind === "check" ? `${who} · 장군` : who;
 }
 
-export function EndgamePlay({ endgame: e }: { endgame: EndgameBoard }) {
+/**
+ * toTop: 쪽을 맨 위로 올린다(목록이 국면을 열 때와 같다). 끝난 화면은 결과·단추 때문에 길어 폰에서는 아래로
+ * 굴러 있다. [다시 하기]·[다음 국면] 뒤에 그대로 두면 새 판의 [목록으로]·제목이 화면 위로 숨는다.
+ */
+export function EndgamePlay({ endgame: e, toTop }: { endgame: EndgameBoard; toTop: () => void }) {
   const p = e.open!;
   const next = nextOf(p);
   const ready = e.engineStatus === "ready";
@@ -87,11 +91,24 @@ export function EndgamePlay({ endgame: e }: { endgame: EndgameBoard }) {
 
           {e.result && (
             <div className="endgame-actions">
-              <button type="button" className="primary" onClick={e.restart}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  e.restart();
+                  toTop();
+                }}
+              >
                 다시 하기
               </button>
               {next && (
-                <button type="button" onClick={() => e.start(next)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    e.start(next);
+                    toTop();
+                  }}
+                >
                   다음 국면
                 </button>
               )}
