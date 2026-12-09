@@ -15,9 +15,13 @@ import { goalSentence, nextOf, titleOf } from "../../janggi/endgame";
 import { Board } from "../board/Board";
 import { BoardControls } from "../board/BoardControls";
 
-/** 상태 한 줄. 힌트를 찾는 중이거나 찾았으면 그 말이 먼저다(대국 칸의 덧말과 같다). */
+/**
+ * 상태 한 줄. 막힌 수를 두려 했으면 그 안내가, 힌트를 찾는 중이거나 찾았으면 그 말이 먼저다(대국 칸의
+ * 덧말과 같다).
+ */
 function stateText(e: EndgameBoard): string {
   if (e.thinking) return "AI가 생각 중…";
+  if (e.bannedNote) return e.bannedNote;
   if (e.hintNote) return e.hintNote;
   const mine = e.position.turn === e.mySide;
   const who = mine ? "내 차례" : "AI 차례";

@@ -36,6 +36,7 @@ import { movesOf, nextEntry, startHistory } from "../janggi/history";
 import { arrowOf, describeMove, splitMove } from "../janggi/notation";
 import type { PieceChar, Side } from "../janggi/pieces";
 import { sideOf } from "../janggi/pieces";
+import { repeatCandidate, withoutRepeat } from "../janggi/repetition";
 import { gameStatus, outcomeOf, trailingPasses, variantRules } from "../janggi/status";
 import type { GameStatus } from "../janggi/status";
 import { useBoardTouch } from "./useBoardTouch";
@@ -113,6 +114,8 @@ export interface EndgameBoard {
   result: EndgameResult | null;
   /** 힌트 한 줄("AI의 수 43병53"). 없으면 null. */
   hintNote: string | null;
+  /** 되풀이로 막힌 수를 두려 했을 때의 안내. 그 국면에 있는 동안만 선다. 없으면 null. */
+  bannedNote: string | null;
   /** 이 기기에서 깬 국면의 id. */
   cleared: ReadonlySet<string>;
   /** 엔진의 탐색 결과(시험용으로 늦은 답을 보려고 내보낸다). */
@@ -180,14 +183,26 @@ export function useEndgame(options: Options): EndgameBoard {
   const asking = open ? engine : null;
   const aiTurn = open !== null && atTip && position.turn === aiSide && result === null;
 
+  /**
+   * 현대(카카오) 규칙에서 세 번째로 같은 수가 될 수. 대국 탭·연습 판(App)과 같이 막는다 - 사람은 그 수를
+   * 두지 못하고, AI 는 그 수를 빼고 찾는다. 판이 끝났는지(gameStatus)는 빼기 전의 legal 로 본다.
+   */
+  const repeat = useMemo(
+    () => (open && variant === "janggimodern" ? repeatCandidate(ref.startFen, ref.moves) : null),
+    [open, variant, ref]
+  );
+
   // 탐색을 다시 걸 열쇠. App 이 규칙을 바꾸면(setOptions 가 탐색을 끊는다) 다시 건다.
-  const { snapshot, legal, checkers, probed } = useAnalysis(
+  const { snapshot, legal, checkers, banned, probed } = useAnalysis(
     asking,
     ref,
     aiTurn,
     ENDGAME_AI_LIMITS,
-    `endgame|${variant}|${aiTurn}`
+    `endgame|${variant}|${aiTurn}`,
+    repeat
   );
+  /** 실제로 둘 수 있는 수. */
+  const playable = useMemo(() => withoutRepeat(legal, banned), [legal, banned]);
 
   const status = useMemo(
     () =>
@@ -269,21 +284,34 @@ export function useEndgame(options: Options): EndgameBoard {
     if (!aiTurn || goal.done) return;
     if (!snapshot || snapshot.running || !snapshot.bestmove) return;
     if (playedFor.current === key) return;
-    const { from, to } = splitMove(snapshot.bestmove);
+    // 막힌 수를 빼고 찾게 했으므로 나오지 않아야 한다. 그래도 나오면 둘 수 있는 첫 수(한수쉼은 맨 뒤)를
+    // 둔다(App 과 같다).
+    const answer =
+      snapshot.bestmove === banned
+        ? [...playable].sort((a, b) => Number(arrowOf(a) === null) - Number(arrowOf(b) === null))[0]
+        : snapshot.bestmove;
+    const { from, to } = splitMove(answer ?? "");
     if (!from || !to) return;
     const timer = window.setTimeout(() => {
       playedFor.current = key;
       pushMove(from, to);
     }, MIN_THINK_MS);
     return () => window.clearTimeout(timer);
-  }, [aiTurn, goal.done, snapshot, ref, pushMove]);
+  }, [aiTurn, goal.done, snapshot, ref, pushMove, banned, playable]);
 
   // --- 판 만지기 -----------------------------------------------------------------
 
   const myTurn = open !== null && result === null && position.turn === mySide && !goal.done;
 
+  // 막힌 수를 두려 한 국면. 수가 바뀌면 열쇠가 달라져 안내가 저절로 사라진다.
+  const [bannedAt, setBannedAt] = useState<string | null>(null);
+  const bannedNote =
+    bannedAt === positionKey(ref) ? "같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요." : null;
+
   const touch = useBoardTouch({
-    legal,
+    legal: playable,
+    banned,
+    onBanned: () => setBannedAt(positionKey(ref)),
     position,
     selected,
     setSelected,
@@ -395,6 +423,7 @@ export function useEndgame(options: Options): EndgameBoard {
     setFly(null);
     // 내 쪽을 아래에 둔다. 한을 잡으면 뒤집어 놓는다.
     setFlipped(mySideOf(p) === "han");
+    setBannedAt(null);
     playedFor.current = null;
   };
 
@@ -418,6 +447,7 @@ export function useEndgame(options: Options): EndgameBoard {
     goal,
     result,
     hintNote,
+    bannedNote,
     cleared: useMemo(() => new Set(cleared.cleared), [cleared]),
     snapshot: asking ? snapshot : null,
   };

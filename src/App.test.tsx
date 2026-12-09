@@ -1544,6 +1544,62 @@ describe("끝내기", () => {
     await waitFor(() => expect(screen.getByText("AI가 생각 중…")).toBeTruthy());
   });
 
+  describe("같은 수 되풀이(현대 규칙)", () => {
+    // 끝내기 4번. 나(한)는 차 둘(d7·f5)과 궁, AI(초)는 상(a4)·사 둘·궁이다. 상은 궁·사가 아니라 되풀이를 막는다.
+    const 국면 = () => positionsOf("endgame")[3];
+    const 안내글 = "같은 수를 세 번 되풀이할 수 없습니다. 다른 수를 두세요.";
+    /** AI 는 상을 a4↔a5 로 오간다. 그 쪽의 다섯째 수(수 9개 뒤)가 세 번째 같은 수 a4a5 다. */
+    const 상이오감 = () => {
+      engine().bestAnswer = (ref) => {
+        const n = ref.moves.length;
+        return n === 1 || n === 5 || n === 9 ? "a4a5" : n === 3 || n === 7 ? "a5a4" : null;
+      };
+    };
+    async function 차례로둠(moves: string[]) {
+      for (const m of moves) {
+        await waitFor(() => expect(screen.getByText("내 차례")).toBeTruthy(), { timeout: 3000 });
+        await 내가둠(국면(), splitMove(m));
+      }
+      await waitFor(() => expect(screen.getByText("내 차례")).toBeTruthy(), { timeout: 3000 });
+    }
+
+    it("내 세 번째 같은 수는 두어지지 않고 상태 줄에 까닭이 서며, 다른 수를 두면 안내가 사라진다", async () => {
+      expect(parseFen(국면().fen).board).toMatchObject({ d7: "r", a4: "B" });
+      상이오감();
+      await start();
+      메뉴("끝내기");
+      국면열기(국면());
+      await 차례로둠(["d7d6", "d6d7", "d7d6", "d6d7"]);
+
+      // 되풀이 후보가 있으면 지난 국면의 장군까지 엔진에 물은 뒤에 기물을 집을 수 있다.
+      await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+      drag("d7", "d6");
+      expect(piece("d7")).not.toBeNull();
+      expect(piece("d6")).toBeNull();
+      expect(screen.getByText(안내글)).toBeTruthy();
+
+      drag("d7", "d8");
+      await waitFor(() => expect(piece("d8")).not.toBeNull());
+      expect(screen.queryByText(안내글)).toBeNull();
+    }, 15_000);
+
+    it("AI 는 막힌 수를 빼고 찾고, 엔진이 막힌 수를 내놓아도 두지 않는다", async () => {
+      상이오감();
+      await start();
+      메뉴("끝내기");
+      국면열기(국면());
+      // 내 수는 되풀이하지 않는다.
+      await 차례로둠(["d7d6", "d6d5", "d5d4", "d4d3", "f5f6"]);
+
+      const 마지막 = engine().limits[engine().limits.length - 1];
+      expect(마지막.searchmoves).toBeDefined();
+      expect(마지막.searchmoves).not.toContain("a4a5");
+      // 엔진(bestAnswer)은 a4a5 를 냈지만 AI 는 둘 수 있는 첫 수(가짜 엔진에서는 a4a3)를 두었고, 내 차례다.
+      expect(piece("a5")).toBeNull();
+      expect(piece("a3")).not.toBeNull();
+    }, 15_000);
+  });
+
   it("다른 탭이 남긴 기록을 지우지 않고, 깨진 기록이면 빈 기록으로 시작한다", async () => {
     localStorage.setItem("janggi:endgame-cleared", "[1,2]");
     await start();
