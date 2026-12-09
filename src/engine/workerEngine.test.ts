@@ -108,6 +108,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("탐색 명령", () => {
+  const goOf = (w: FakeWorker) => w.log().filter((c) => c.startsWith("go "));
+
+  it("둘 수 있는 수를 주면 searchmoves 로 맨 뒤에 건다", async () => {
+    FakeWorker.searchEnds = true;
+    const engine = await JanggiEngine.create(() => {});
+    await engine.analyzeOnce(ref, { nodes: 1500, movetimeMs: 30_000, searchmoves: ["a1a3", "e2e2"] });
+    // UCI 에서 searchmoves 뒤는 모두 수로 읽힌다. 다른 한도는 그 앞이어야 한다.
+    expect(goOf(FakeWorker.all[0])).toEqual(["go nodes 1500 movetime 30000 searchmoves a1a3 e2e2"]);
+  });
+
+  it("주지 않으면 지금까지의 명령과 글자까지 같다", async () => {
+    FakeWorker.searchEnds = true;
+    const engine = await JanggiEngine.create(() => {});
+    await engine.analyzeOnce(ref, { nodes: 1500, movetimeMs: 30_000 });
+    expect(goOf(FakeWorker.all[0])).toEqual(["go nodes 1500 movetime 30000"]);
+  });
+});
+
 describe("격리가 안 되는 브라우저의 엔진", () => {
   it("단일 스레드 엔진을 Worker 에서 띄우고 wasm 을 넘긴다", async () => {
     const engine = await JanggiEngine.create(() => {});

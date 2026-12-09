@@ -193,7 +193,8 @@ export function useAnalysisBoard(options: Options): AnalysisBoard {
     ref,
     analysisOn,
     ANALYSIS_LIMITS,
-    variant
+    variant,
+    null // 분석판에서는 되풀이를 막지 않는다
   );
 
   const status = useMemo(
@@ -279,6 +280,8 @@ export function useAnalysisBoard(options: Options): AnalysisBoard {
 
   const touch = useBoardTouch({
     legal,
+    banned: null,
+    onBanned: () => undefined,
     position,
     selected,
     setSelected,

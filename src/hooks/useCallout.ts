@@ -17,6 +17,8 @@ export interface CalloutState {
   callout: Callout | null;
   /** 이 국면 번호의 수로 방금 뒀다고 알린다. 외치는 것은 그 한 번뿐이다. */
   justMoved: (ply: number) => void;
+  /** 수와 상관없이 지금 한마디를 띄운다(막힌 수를 두려 할 때). 같은 말도 부를 때마다 새로 뜬다. */
+  say: (text: string) => void;
   /** 판을 새로 놓을 때. 국면 번호가 다시 0부터라 기억이 어긋난다. */
   forget: () => void;
 }
@@ -72,6 +74,13 @@ export function useCallout({ active, probed, checkers, cursor, kind }: Options):
     moved.current = ply;
   }, []);
 
+  // 국면 번호(0 이상)와 겹치지 않게 음수로 센다.
+  const said = useRef(0);
+  const say = useCallback((text: string) => {
+    said.current -= 1;
+    setCallout({ text, key: said.current });
+  }, []);
+
   const forget = useCallback(() => {
     setCallout(null);
     moved.current = null;
@@ -86,5 +95,5 @@ export function useCallout({ active, probed, checkers, cursor, kind }: Options):
    * 영영 두지 못했다.** 테스트 셋이 잡았다("무르고 같은 수를 다시 두면 엔진이 다시 둔다"
    * 외 둘). 이 저장소에는 같은 까닭으로 붙박아 둔 값이 여럿이다(searchLimits·options).
    */
-  return useMemo(() => ({ callout, justMoved, forget }), [callout, justMoved, forget]);
+  return useMemo(() => ({ callout, justMoved, say, forget }), [callout, justMoved, say, forget]);
 }
