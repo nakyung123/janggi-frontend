@@ -17,7 +17,7 @@ Vercel 에 배포한다. 측정·로그인·기보 저장은 백엔드(내 컴�
 | 계획을 세울 때 | `c:\nakyung\work-base\projects\janggi\README.md` → 거기서 할 일에 맞는 파일 |
 | 화면을 만들거나 고칠 때 | `DESIGN.md` → 거기에 없으면 `c:\nakyung\design-base\DESIGN-BASE.md` |
 | 오류 · 제보 · 측정을 만질 때 | `src/report/CLAUDE.md` (그 폴더 파일을 열기 전에 먼저 읽는다) |
-| 왜 이렇게 됐는지 알고 싶을 때 | `docs/DECISIONS.md` (로컬 전용. 저장소에 없다) |
+| 왜 이렇게 됐는지 알고 싶을 때 | `docs/decisions/README.md` (로컬 전용. 저장소에 없다) → 주제별 장 |
 
 `.claude/rules/` 의 파일(헤더·CSP, 화면, 코드 구조)은 맞는 파일을 열 때 자동으로 읽힌다.
 
@@ -57,7 +57,10 @@ Vite 8 의 기본 빌드 대상과 같다: 크롬·엣지 111 이상, 파이어�
 - 기보 형식 이름 `janggi-board/2` 를 저장소 이름에 맞춰 바꾸지 않는다.
 - 자동 도구가 만든 변경을 깨진 글자 검사 없이 머지하지 않는다.
 - `README.md` 와 `DESIGN.md` 는 요청받았을 때만 고친다.
-- `docs/DECISIONS.md` 는 묻지 않고 적되, 커밋 메시지에서 언급하지 않는다. `.git/info/exclude` 에 있어 올라가지 않는다.
+- `docs/decisions/` 는 묻지 않고 적되, 커밋 메시지에서 언급하지 않는다. `.git/info/exclude` 에 있어 올라가지 않는다.
+  쓰기 전에 `docs/decisions/README.md` 의 "새 항목 쓰는 법"을 따른다: 알맞은 장의 맨 아래에 다음 번호로 붙이고,
+  장의 항목 목록 표와 연대표에도 한 줄씩 더한다. 이미 있는 항목의 번호와 제목은 바꾸지 않는다.
+  root·지시서·묶음 같은 작업 방식의 말 대신 README 용어집의 말을 쓴다.
 
 ## 되돌릴 수 없는 변경
 
