@@ -266,6 +266,8 @@ export function useMistakes(options: Options): Mistakes {
   const position = problem ?? EMPTY;
   const touch = useBoardTouch({
     legal: legalNow ?? NO_MOVES,
+    banned: null, // 한 수로 끝나는 문제라 같은 수 되풀이가 생기지 않는다
+    onBanned: () => undefined,
     position,
     selected,
     setSelected,
