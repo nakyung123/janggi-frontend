@@ -279,6 +279,51 @@ describe("판정", () => {
   });
 });
 
+describe("지난 시도의 답", () => {
+  /** e4e5 를 두고, 둔 뒤 국면을 재는 답을 붙잡아 둔 채로 멈춘다. 둔 뒤 국면은 초 30%(큰 실수)다. */
+  const 재는중에멈춘다 = async (hook: Hook) => {
+    fake().onceScore = (ref) => ({ score: scoreFor(ref.moves.length === 0 ? 0.6 : 0.3) });
+    await 첫문제를연다(hook);
+    await waitFor(() => expect(fake().onceCalls.length).toBe(1));
+    fake().holdOnce = true;
+    둔다(hook, "e4e5");
+    await waitFor(() => expect(fake().onceCalls.length).toBe(2));
+    expect(hook.result.current.note.kind).toBe("measuring");
+  };
+
+  /** 다시 연 문제에 앞 시도의 판정이 붙지 않았는지 본다. 새 수를 두면 그 수를 재는 중이어야 한다. */
+  const 새시도다 = async (hook: Hook) => {
+    await waitFor(() => expect(hook.result.current.note.kind).toBe("start"));
+    act(() => fake().releaseOnce());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(hook.result.current.note.kind).toBe("start");
+    expect(hook.result.current.done).toBe(false);
+    expect(hook.result.current.view.bestMove).toBeNull();
+    expect(hook.result.current.view.lastMove).toBeNull();
+    fake().holdOnce = true;
+    둔다(hook, "g4g5");
+    expect(hook.result.current.note.kind).toBe("measuring");
+  };
+
+  it("재는 중에 목록으로 갔다가 같은 문제를 다시 열면 앞 시도의 판정이 붙지 않는다", async () => {
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    await 재는중에멈춘다(hook);
+    act(() => hook.result.current.back());
+    act(() => hook.result.current.show("g:1"));
+    await 새시도다(hook);
+  });
+
+  it("재는 중에 화면을 떠났다가 돌아와 같은 문제를 다시 열어도 앞 시도의 판정이 붙지 않는다", async () => {
+    const games = [판("g", { 1: "c4c5" })];
+    const { hook } = 띄운다(games);
+    await 재는중에멈춘다(hook);
+    hook.rerender({ engine: null, engineStatus: "ready", active: false, games });
+    hook.rerender({ engine: fake() as unknown as JanggiEngine, engineStatus: "ready", active: true, games });
+    act(() => hook.result.current.show("g:1"));
+    await 새시도다(hook);
+  });
+});
+
 describe("오가기", () => {
   it("다음 문제는 목록 순서의 다음이고, 마지막이면 없다", () => {
     const { hook } = 띄운다([판("g", { 1: "c4c5", 3: "e4e5" })]);

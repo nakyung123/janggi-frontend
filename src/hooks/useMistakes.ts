@@ -15,8 +15,9 @@
 // 둔 뒤 국면을 같은 탐색량으로 재서. 엔진에 줄을 세우는 것은 늘 앞의 것이 끝난 뒤다 - analyzeOnce 는
 // 줄을 선 앞 탐색을 버리므로(engine.ts 의 searchGen), 미리 재던 것이 끝나기 전에 새로 걸면 그것이 버려진다.
 //
-// **늦은 답을 버린다.** 답에는 "어느 문제·어느 규칙·몇 번째 시도" 꼬리표를 단다. 문제를 바꾸거나
-// 다시 풀기를 누른 뒤 온 답은 버린다(useAnalysis·useHint 와 같은 방식).
+// **늦은 답을 버린다.** 답에는 "어느 문제·어느 규칙·몇 번째 시도" 꼬리표를 단다. 문제를 열거나 닫거나
+// (목록으로, 화면을 떠남) 다시 풀기를 누른 뒤 온 답은 버린다(useAnalysis·useHint 와 같은 방식). 같은
+// 문제를 다시 열어도 꼬리표가 달라진다 - 앞 시도의 늦은 판정이 새 시도에 붙지 않게.
 //
 // **규칙이 바뀐 직후에는 묻지 않는다.** 문제를 열면 App 이 그 판의 규칙을 건다. 규칙을 바꾸면 엔진이
 // 하던 탐색을 끊는다(setOptions → stop). 끊긴 탐색은 그때까지의 얕은 답을 낸다. 그래서 분석판처럼
@@ -151,7 +152,11 @@ export function useMistakes(options: Options): Mistakes {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = openId ? (flat.find((m) => m.id === openId) ?? null) : null;
 
-  /** 다시 묻기를 누른 횟수. 꼬리표에 들어가 앞의 답을 버리고 새로 묻게 한다. */
+  /**
+   * 새로 묻는 횟수. 문제를 열 때와 다시 묻기를 누를 때 올린다. 꼬리표에 들어가 앞의 답을 버리고 새로
+   * 묻게 한다. 목록으로 가거나 화면을 떠나면 연 문제가 없어 꼬리표가 null 이고, 다시 열 때 이 값이
+   * 올라 앞 시도와 꼬리표가 달라진다.
+   */
   const [tries, setTries] = useState(0);
   /** 다시 풀기를 누른 횟수. 둔 수와 판정의 꼬리표에 들어간다. */
   const [attempt, setAttempt] = useState(0);
@@ -163,7 +168,7 @@ export function useMistakes(options: Options): Mistakes {
   const flyKey = useRef(0);
 
   const variant: Variant | null = open && isVariant(open.variant) ? open.variant : null;
-  /** 엔진에 묻는 것의 꼬리표: 문제 · 규칙 · 다시 묻기 */
+  /** 엔진에 묻는 것의 꼬리표: 문제 · 규칙 · 새로 묻는 횟수 */
   const askKey = open ? `${open.id}|${open.variant}|${tries}` : null;
   /** 둔 수의 꼬리표: 위 + 다시 풀기 */
   const tryKey = askKey ? `${askKey}|${attempt}` : null;
@@ -331,6 +336,7 @@ export function useMistakes(options: Options): Mistakes {
     open,
     show: (id) => {
       clearTry();
+      setTries((n) => n + 1);
       setOpenId(id);
     },
     back: () => {
