@@ -184,7 +184,12 @@ export function useMistakes(options: Options): Mistakes {
     const timer = window.setTimeout(() => {
       const probe = engine.probe(ref);
       const look = probe
-        .then(() => engine.analyzeOnce(ref, MISTAKE_LIMITS))
+        .then(() => {
+          // 그사이 문제를 닫거나 바꿨으면 묻지 않는다. 엔진은 이제 다른 화면 것이다 - analyzeOnce 는
+          // 줄을 선 앞 탐색을 버리므로 대국 탭의 탐색을 지울 수 있다.
+          if (!alive) throw new Error("문제를 닫아 재지 않았습니다.");
+          return engine.analyzeOnce(ref, MISTAKE_LIMITS);
+        })
         .then((snap) => lookOf(snap) ?? Promise.reject(new Error("문제 국면을 재지 못했습니다.")));
       // 실패는 둔 수를 잴 때 받는다. 여기서 받지 않으면 처리되지 않은 거절로 남는다.
       look.catch(() => undefined);
@@ -228,6 +233,8 @@ export function useMistakes(options: Options): Mistakes {
       const after: PositionRef = { startFen: m.startFen, moves: [...m.moves, move] };
       pending.look
         .then(async (b) => {
+          // 문제 국면을 기다리는 사이 다시 풀거나 문제를 닫았으면 묻지 않는다(위 effect 와 같은 까닭).
+          if (tryKeyRef.current !== key) throw new Error("다른 시도로 넘어가 재지 않았습니다.");
           const snap = await engine.analyzeOnce(after, MISTAKE_LIMITS);
           let a = lookOf(snap);
           if (!a) {

@@ -354,6 +354,31 @@ describe("지난 시도의 답", () => {
     spy.mockRestore(); // 단언보다 먼저 - 실패해도 다음 시험에 가짜가 남지 않게
     expect(lastTrouble()).toBeNull();
   });
+
+  it("합법수를 받기 전에 목록으로 가면 문제 국면을 재지 않는다(엔진은 이제 다른 화면 것이다)", async () => {
+    fake().holdProbe = () => true;
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    act(() => hook.result.current.show("g:1"));
+    await waitFor(() => expect(fake().heldProbes).toBe(1));
+    act(() => hook.result.current.back());
+    act(() => fake().releaseProbes());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fake().onceCalls).toHaveLength(0);
+  });
+
+  it("문제 국면을 재는 동안 두고 목록으로 가면, 그것이 끝나도 둔 뒤 국면을 재지 않는다", async () => {
+    fake().onceScore = (ref) => ({ score: scoreFor(ref.moves.length === 0 ? 0.6 : 0.3) });
+    fake().holdOnce = true;
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    await 첫문제를연다(hook);
+    await waitFor(() => expect(fake().onceCalls.length).toBe(1));
+    둔다(hook, "e4e5");
+    act(() => hook.result.current.back());
+    act(() => fake().releaseOnce());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fake().onceCalls).toHaveLength(1);
+    expect(lastTrouble()).toBeNull();
+  });
 });
 
 describe("오가기", () => {
