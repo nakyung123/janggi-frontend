@@ -271,6 +271,23 @@ describe("판정", () => {
     expect(hook.result.current.done).toBe(false);
   });
 
+  it("다시 풀기 뒤 새 시도의 판정이 먼저 나오면, 늦게 온 옛 답이 그것을 덮어쓰지 않는다", async () => {
+    fake().onceScore = (ref) => ({ score: scoreFor(ref.moves.length === 0 ? 0.6 : 0.3) });
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    await 첫문제를연다(hook);
+    await waitFor(() => expect(fake().onceCalls.length).toBe(1));
+    fake().holdOnce = true;
+    둔다(hook, "e4e5");
+    await waitFor(() => expect(fake().onceCalls.length).toBe(2));
+    act(() => hook.result.current.restart());
+    둔다(hook, "c4c5"); // AI 의 수 - 엔진을 기다리지 않고 맞음
+    expect(hook.result.current.note).toMatchObject({ kind: "verdict", verdict: { kind: "best" } });
+    act(() => fake().releaseOnce());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(hook.result.current.note).toMatchObject({ kind: "verdict", verdict: { kind: "best" } });
+    expect(hook.result.current.done).toBe(true);
+  });
+
   it("재지 못하면(엔진 답에 점수 줄이 없음) 그 말이 서고 맞음으로 넘어가지 않는다", async () => {
     fake().onceScore = null;
     const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
