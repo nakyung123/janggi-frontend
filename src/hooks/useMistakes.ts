@@ -125,12 +125,6 @@ const lookOf = (snap: AnalysisSnapshot): Look | null => {
   return line ? { score: line.score, mate: line.mate } : null;
 };
 
-/** 엔진 실패를 사람 말로 남기고 그대로 던진다. 화면 글은 알림 줄이 고른다. */
-const fail = (err: unknown): never => {
-  noteTrouble("내 실수 문제", err);
-  throw err;
-};
-
 type Asked =
   | { key: string; legal: ReadonlySet<string> }
   | { key: string; failed: true };
@@ -198,8 +192,10 @@ export function useMistakes(options: Options): Mistakes {
       probe.then(
         (r) => alive && setAsked({ key: askKey, legal: new Set(r.legal.filter((m) => !isPass(m))) }),
         (err: unknown) => {
+          // 문제를 닫거나 바꾼 뒤 끊긴 것은 적지 않는다(힌트와 같다). 사용자가 겪은 실패가 아니다.
+          if (!alive) return;
           noteTrouble("내 실수 문제", err);
-          if (alive) setAsked({ key: askKey, failed: true });
+          setAsked({ key: askKey, failed: true });
         }
       );
     }, ASK_DELAY_MS);
@@ -217,7 +213,11 @@ export function useMistakes(options: Options): Mistakes {
   const legalNow = asked && askKey && asked.key === askKey && "legal" in asked ? asked.legal : null;
   const probeFailed = Boolean(asked && asked.key === askKey && "failed" in asked);
 
-  /** 둔 수를 재고 판정한다. 결과는 꼬리표가 지금과 같을 때만 남긴다. */
+  /**
+   * 둔 수를 재고 판정한다. 결과는 꼬리표가 지금과 같을 때만 남긴다. 실패도 그때만 오류 기록에 적는다 -
+   * 다시 풀기·목록으로 뒤 끊긴 탐색("분석이 취소되었습니다.")은 사용자가 겪은 실패가 아니다(힌트와 같다).
+   * 화면 글은 알림 줄이 고른다.
+   */
   const measure = useCallback(
     (m: Mistake, move: string, key: string) => {
       const pending = before.current;
@@ -238,13 +238,14 @@ export function useMistakes(options: Options): Mistakes {
           }
           return measuredVerdict(m.mySide, b, a);
         })
-        .catch(fail)
         .then(
           (verdict) => {
             if (tryKeyRef.current === key) setResult({ key, verdict });
           },
-          () => {
-            if (tryKeyRef.current === key) setResult({ key, failed: true });
+          (err: unknown) => {
+            if (tryKeyRef.current !== key) return;
+            noteTrouble("내 실수 문제", err);
+            setResult({ key, failed: true });
           }
         );
     },

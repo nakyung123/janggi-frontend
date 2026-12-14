@@ -15,6 +15,7 @@ import { nextEntry, startHistory } from "../janggi/history";
 import { splitMove } from "../janggi/notation";
 import type { Side } from "../janggi/pieces";
 import type { ReviewedMove } from "../janggi/review";
+import { clearTroubles, lastTrouble } from "../report/errors";
 import { FakeEngine } from "../test/fakeEngine";
 import { MISTAKE_LIMITS, useMistakes } from "./useMistakes";
 
@@ -101,6 +102,7 @@ const 첫문제를연다 = async (hook: Hook) => {
 
 beforeEach(() => {
   fake().reset();
+  clearTroubles();
   // 문제 국면(첫 수 전, 수순 0)은 초 60%, 그 밖은 시험마다 정한다.
   fake().onceScore = (ref) => (ref.moves.length === 0 ? { score: scoreFor(0.6) } : null);
 });
@@ -276,6 +278,7 @@ describe("판정", () => {
     둔다(hook, "e4e5");
     await waitFor(() => expect(hook.result.current.note.kind).toBe("measureFailed"));
     expect(hook.result.current.done).toBe(false);
+    expect(lastTrouble()?.where).toBe("내 실수 문제"); // 지금 시도의 실패는 오류 기록에 남는다
   });
 });
 
@@ -321,6 +324,35 @@ describe("지난 시도의 답", () => {
     hook.rerender({ engine: fake() as unknown as JanggiEngine, engineStatus: "ready", active: true, games });
     act(() => hook.result.current.show("g:1"));
     await 새시도다(hook);
+  });
+
+  it("다시 풀기를 누른 뒤 끊긴 재기는 오류 기록에 남기지 않는다(힌트와 같다)", async () => {
+    // 둔 뒤 국면은 점수 줄이 없어 재지 못한다.
+    fake().onceScore = (ref) => (ref.moves.length === 0 ? { score: scoreFor(0.6) } : null);
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    await 첫문제를연다(hook);
+    await waitFor(() => expect(fake().onceCalls.length).toBe(1));
+    fake().holdOnce = true;
+    둔다(hook, "e4e5");
+    await waitFor(() => expect(fake().onceCalls.length).toBe(2));
+    act(() => hook.result.current.restart());
+    act(() => fake().releaseOnce());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(lastTrouble()).toBeNull();
+    expect(hook.result.current.note.kind).toBe("start");
+  });
+
+  it("목록으로 간 뒤 끊긴 합법수 질문은 오류 기록에 남기지 않는다", async () => {
+    let cut: (err: Error) => void = () => undefined;
+    const spy = vi.spyOn(fake(), "probe").mockImplementation(() => new Promise((_, reject) => (cut = reject)));
+    const { hook } = 띄운다([판("g", { 1: "c4c5" })]);
+    act(() => hook.result.current.show("g:1"));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    act(() => hook.result.current.back());
+    act(() => cut(new Error("분석이 취소되었습니다.")));
+    await new Promise((r) => setTimeout(r, 50));
+    spy.mockRestore(); // 단언보다 먼저 - 실패해도 다음 시험에 가짜가 남지 않게
+    expect(lastTrouble()).toBeNull();
   });
 });
 
