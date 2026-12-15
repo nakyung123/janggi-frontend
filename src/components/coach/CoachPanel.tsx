@@ -3,7 +3,7 @@
 //   두는 중   마지막으로 매긴 내 수: 표기 · 등급(등급 색) / 한마디 / AI의 수 · 그 뒤
 //   멈춤      큰 실수입니다 / 그 뒤 / [다시 두기] [최선수 보기] [그대로 두기]
 //   못 잼     수를 보지 못했습니다 / [다시 보기]
-//   끝        이겼습니다·졌습니다 / 끝난 사연 / 등급별 개수 / [새 판] [처음 화면으로]
+//   끝        이겼습니다·졌습니다 / 끝난 사연 / 등급별 개수 · 힌트 본 횟수 / [새 판] [처음 화면으로]
 //
 // 한 수의 설명은 복기 카드(games/ReviewPanel 의 MoveComment)와 같은 짜임·클래스(review.css)를 쓴다 -
 // 같은 수를 복기에서 다시 볼 때 같은 모양으로 읽히게. 승률 줄은 두지 않는다. 두는 중에는 등급이 이미 그 말을 한다.
@@ -110,6 +110,9 @@ export function CoachPanel({ coach: c, onNew, onClose }: { coach: CoachBoard; on
               <span>{t.label}</span> <b>{c.tally[t.key]}</b>
             </li>
           ))}
+          <li>
+            <span>힌트</span> <b>{c.hints}번</b>
+          </li>
         </ul>
         <div className="coach-actions two">
           <button type="button" className="primary" onClick={onNew}>

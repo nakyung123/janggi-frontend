@@ -344,3 +344,34 @@ describe("판 요약", () => {
     expect(hook.result.current.tally).toEqual({ best: 0, good: 0, inaccuracy: 0, blunder: 0, fixed: 1 });
   });
 });
+
+describe("힌트 횟수", () => {
+  it("힌트를 본 국면을 센다. 같은 국면은 다시 봐도 한 번이고, 무르기로 되감아도 줄지 않는다", async () => {
+    const hook = 띄운다();
+    await 연다(hook);
+    expect(hook.result.current.hints).toBe(0);
+    act(() => hook.result.current.controls.onHint());
+    expect(hook.result.current.hints).toBe(1);
+    // 같은 국면에서 또 눌러도(누를 수 없게 잠기지만) 늘지 않는다.
+    act(() => hook.result.current.controls.onHint());
+    expect(hook.result.current.hints).toBe(1);
+
+    둔다(hook, "e4e5");
+    await waitFor(() => expect(hook.result.current.controls.last).toBe(2));
+    await waitFor(() => expect(hook.result.current.controls.canHint).toBe(true));
+    act(() => hook.result.current.controls.onHint());
+    expect(hook.result.current.hints).toBe(2);
+
+    // 무르면 첫 국면으로 돌아온다. 센 것은 그대로이고, 첫 국면에서 다시 봐도 늘지 않는다.
+    act(() => hook.result.current.controls.onUndo());
+    expect(hook.result.current.controls.last).toBe(0);
+    expect(hook.result.current.hints).toBe(2);
+    await waitFor(() => expect(hook.result.current.controls.canHint).toBe(true));
+    act(() => hook.result.current.controls.onHint());
+    expect(hook.result.current.hints).toBe(2);
+
+    // 새 판이면 0 부터.
+    act(() => hook.result.current.restart());
+    expect(hook.result.current.hints).toBe(0);
+  });
+});

@@ -95,6 +95,11 @@ export interface CoachBoard {
   /** failed 에서: 둔 뒤 재기를 다시 */
   remeasure: () => void;
   tally: CoachTally;
+  /**
+   * 이번 판에서 힌트를 본 국면 수. 같은 국면은 여러 번 봐도 한 번이다. 무르기로 되감은 수의 힌트도 센다 - 본 것은
+   * 무른다고 사라지지 않는다(물린 큰 실수를 고친 큰 실수로 남기는 것과 같은 까닭).
+   */
+  hints: number;
   result: { winner: Side | null; reason: string } | null;
   hintNote: string | null;
   bannedNote: string | null;
@@ -138,6 +143,8 @@ export function useCoach(options: Options): CoachBoard {
   const [pre, setPre] = useState<Pre | null>(null);
   /** 힌트를 누른 국면의 열쇠 */
   const [hintAt, setHintAt] = useState<string | null>(null);
+  /** 이번 판에서 힌트를 본 국면들의 열쇠 */
+  const [hinted, setHinted] = useState<readonly string[]>([]);
   /** [최선수 보기]로 띄운 화살표. 그 국면에 있는 동안만 선다. */
   const [revealed, setRevealed] = useState<{ key: string; best: string } | null>(null);
   const [bannedAt, setBannedAt] = useState<string | null>(null);
@@ -512,7 +519,11 @@ export function useCoach(options: Options): CoachBoard {
     onUndo: undo,
     onFlip: () => setFlipped((f) => !f),
     onPass: touch.pass,
-    onHint: () => canHint && setHintAt(currentKey),
+    onHint: () => {
+      if (!canHint) return;
+      setHintAt(currentKey);
+      setHinted((h) => (h.includes(currentKey) ? h : [...h, currentKey]));
+    },
   };
 
   const begin = (side: Side, id: string) => {
@@ -526,6 +537,7 @@ export function useCoach(options: Options): CoachBoard {
     setFly(null);
     setPre(null);
     setHintAt(null);
+    setHinted([]);
     setRevealed(null);
     setBannedAt(null);
     // 내 쪽을 아래에 둔다. 한을 잡으면 뒤집어 놓는다.
@@ -573,6 +585,7 @@ export function useCoach(options: Options): CoachBoard {
       measure(game, game.history, tag);
     },
     tally: useMemo(() => tallyOf(marks), [marks]),
+    hints: hinted.length,
     result,
     hintNote,
     bannedNote,
