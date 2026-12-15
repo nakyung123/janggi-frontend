@@ -1,19 +1,24 @@
-// 외통 문제 - 1·2·3수 묶음 목록에서 문제를 골라 푼다
+// 외통 문제 - 번호 길에서 문제를 골라 푼다
 //
-//   목록: 제목 · 한 줄 설명 → 묶음 카드(1수·2수·3수) 안에 문제 줄
-//   풀기: MateSolve
+//   고르기: 판(고른 문제의 국면) | 1수·2수·3수 → 몇 개 풀었나 → 번호 길 → [n번 풀기]
+//   풀기:   MateSolve
 //
-// 목록은 배우기 글 화면의 짜임(learn.css 의 learn-doc, 폭 640 한 단)을 그대로 쓴다. 엔진은 쓰지
-// 않는다 - 둘 수 있는 수는 문제 데이터에 있다(janggi/mate.ts).
+// 판이 있는 화면의 짜임(learn.css 의 learn-fit)을 쓴다. 폰은 판 → 길 → 버튼 순으로 쌓는다. 엔진은
+// 쓰지 않는다 - 둘 수 있는 수는 문제 데이터에 있다(janggi/mate.ts).
+//
+// 길은 순서를 보여 줄 뿐 잠그지 않는다. 아무 번호나 고를 수 있다.
 //
 // 푼 기록은 이 기기에만 남는다(janggi:mate-solved). 읽은 값이 그 모양이 아니면 빈 기록으로 시작하고,
 // 다른 키는 건드리지 않는다.
 
-import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePersisted } from "../../hooks/usePersisted";
+import { parseFen } from "../../janggi/board";
+import { 이가 } from "../../janggi/korean";
 import type { MatePuzzle } from "../../janggi/mate";
 import { MATES, NO_SOLVED, isSolvedRecord, nextOf, numberOf, solvedIn, withSolved } from "../../janggi/mate";
+import { SIDE_LABEL } from "../../janggi/pieces";
+import { Board } from "../board/Board";
 import { MateSolve } from "./MateSolve";
 
 const GROUPS = [1, 2, 3].map((n) => ({ n, puzzles: MATES.filter((p) => p.n === n) }));
@@ -24,22 +29,47 @@ const GROUPS = [1, 2, 3].map((n) => ({ n, puzzles: MATES.filter((p) => p.n === n
  */
 const toTop = () => document.scrollingElement?.scrollTo?.(0, 0);
 
+/**
+ * 길의 치수. 칸 사이 64, 위아래 여백 48(지금 칸의 반 32 + 도장). 1번이 맨 아래에서 시작해 위로 간다.
+ * 가로 자리는 폭의 % 라 칸 폭이 달라도 같은 모양으로 굽는다.
+ */
+const STEP = 64;
+const PAD = 48;
+const spot = (i: number, count: number) => ({
+  x: 50 + 30 * Math.sin(i * 0.9),
+  y: PAD + (count - 1 - i) * STEP,
+});
+
+const noop = () => {};
+
 export function MateScreen() {
   const [record, setRecord] = usePersisted("mate-solved", NO_SOLVED, isSolvedRecord);
   const [open, setOpen] = useState<MatePuzzle | null>(null);
-  /**
-   * 목록으로 돌아올 때 보일 문제(방금 열어 둔 것). 맨 위로 돌아오면 폰 320 에서 1,500px 가 넘는 목록을
-   * 다시 내려가야 한다. 이 화면에 있는 동안만 기억한다 - 저장하지 않는다.
-   */
-  const [cameFrom, setCameFrom] = useState<string | null>(null);
-  const cameFromRow = useRef<HTMLButtonElement>(null);
   const solved = solvedIn(record, MATES);
 
+  const firstLeft = (n: number, done: Set<string>) => {
+    const list = GROUPS[n - 1].puzzles;
+    return list.find((p) => !done.has(p.id)) ?? list[0];
+  };
+  /** 고른 문제. 판에 그 국면이 서고 아래 버튼이 그 번호를 말한다. 처음에는 아직 안 푼 첫 문제. */
+  const [picked, setPicked] = useState<MatePuzzle>(() => firstLeft(1, solved));
+  /** 방금 푼 문제. 돌아왔을 때 그 칸에 도장이 찍힌다. */
+  const [fresh, setFresh] = useState<string | null>(null);
+
+  const pathRef = useRef<HTMLDivElement>(null);
+  const { puzzles } = GROUPS[picked.n - 1];
+  const at = puzzles.indexOf(picked);
+
+  // 고른 칸이 길의 가운데에 오게 길만 굴린다. 쪽은 움직이지 않는다.
   useEffect(() => {
-    if (!open && cameFrom) cameFromRow.current?.scrollIntoView({ block: "center" });
-  }, [open, cameFrom]);
+    const box = pathRef.current;
+    if (!open && box) box.scrollTop = spot(at, puzzles.length).y - box.clientHeight / 2;
+  }, [open, at, puzzles]);
+
+  const position = useMemo(() => parseFen(picked.fen), [picked]);
 
   const show = (p: MatePuzzle) => {
+    setFresh(null);
     setOpen(p);
     toTop();
   };
@@ -51,60 +81,113 @@ export function MateScreen() {
         key={open.id}
         puzzle={open}
         title={`${open.n}수 외통 · ${numberOf(open)}번`}
-        onSolve={(id) => setRecord((r) => withSolved(r, id))}
+        onSolve={(id) => {
+          setFresh(id);
+          setRecord((r) => withSolved(r, id));
+        }}
         onNext={next ? () => show(next) : null}
         onBack={() => {
-          setCameFrom(open.id);
+          // 풀고 돌아오면 다음에 풀 칸을, 그냥 돌아오면 보던 칸을 고른다.
+          setPicked(solved.has(open.id) ? firstLeft(open.n, solved) : open);
           setOpen(null);
         }}
       />
     );
   }
 
-  return (
-    <div className="learn-doc">
-      <h2 className="learn-title">외통 문제</h2>
-      <p className="muted">정해진 수 안에 외통을 거는 문제입니다. 상대는 가장 오래 버티는 수로 받습니다.</p>
+  const done = puzzles.filter((p) => solved.has(p.id)).length;
+  const height = PAD * 2 + (puzzles.length - 1) * STEP;
+  const spots = puzzles.map((_, i) => spot(i, puzzles.length));
 
-      {GROUPS.map((g) => {
-        const title = `${g.n}수 외통`;
-        const done = g.puzzles.filter((p) => solved.has(p.id)).length;
-        return (
-          <section key={g.n} className="panel" aria-label={title}>
-            <div className="mate-group-head">
-              <h3 className="learn-section-title">{title}</h3>
-              <span className="muted">
-                {g.puzzles.length}문제 · {done}개 풂
-              </span>
+  return (
+    <div className="learn-fit mate-pick">
+      <div className="learn-main">
+        <div className="learn-head">
+          <h2 className="learn-title">외통 문제</h2>
+          <p className="muted">
+            {picked.n}수 외통 · {at + 1}번 · {이가(SIDE_LABEL[position.turn])} 둡니다
+            {picked.quiet ? " · 첫 수가 장군 아님" : ""}
+          </p>
+        </div>
+
+        {/* 고른 문제를 미리 보는 판이다. 두는 것은 풀기 화면에서 한다. */}
+        <div className="learn-stage">
+          <Board
+            board={position.board}
+            flipped={position.turn === "han"}
+            selected={null}
+            targets={[]}
+            lastMove={null}
+            bestMove={null}
+            onSquareClick={noop}
+            onMove={noop}
+            canPick={() => false}
+          />
+        </div>
+
+        <div className="learn-desc">
+          <div className="panel mate-road">
+            <div className="seg" role="group" aria-label="몇 수 외통">
+              {GROUPS.map((g) => (
+                <button
+                  key={g.n}
+                  type="button"
+                  className={picked.n === g.n ? "active" : ""}
+                  aria-pressed={picked.n === g.n}
+                  onClick={() => setPicked(firstLeft(g.n, solved))}
+                >
+                  {g.n}수
+                </button>
+              ))}
             </div>
-            <ul className="mate-list">
-              {g.puzzles.map((p) => {
-                const no = numberOf(p);
-                const isSolved = solved.has(p.id);
-                return (
-                  <li key={p.id}>
-                    <button
-                      ref={p.id === cameFrom ? cameFromRow : undefined}
-                      type="button"
-                      className="ghost mate-item"
-                      aria-label={[`${no}번`, isSolved && "풂", p.quiet && "첫 수가 장군 아님"].filter(Boolean).join(", ")}
-                      onClick={() => show(p)}
-                    >
-                      <b>{no}번</b>
-                      {isSolved && (
-                        <span className="mate-solved">
-                          <Check size={20} strokeWidth={2} aria-hidden />풂
-                        </span>
-                      )}
-                      {p.quiet && <span className="muted">첫 수가 장군 아님</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+
+            <p className="mate-count">
+              <b>{done}</b> / {puzzles.length} 풂
+            </p>
+            <div className="mate-bar" aria-hidden="true">
+              <i style={{ transform: `scaleX(${done / puzzles.length})` }} />
+            </div>
+
+            <div className="mate-path" ref={pathRef}>
+              <div className="mate-track" style={{ height }}>
+                <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden="true">
+                  <polyline points={spots.map((p) => `${p.x},${p.y}`).join(" ")} />
+                </svg>
+                <ol aria-label={`${picked.n}수 외통`}>
+                  {puzzles.map((p, i) => {
+                    const isSolved = solved.has(p.id);
+                    const isPicked = p === picked;
+                    return (
+                      <li key={p.id} style={{ left: `${spots[i].x}%`, top: spots[i].y }}>
+                        <button
+                          type="button"
+                          className={"mate-step" + (isSolved ? " solved" : "") + (isPicked ? " active" : "")}
+                          aria-pressed={isPicked}
+                          aria-label={[`${i + 1}번`, isSolved && "풂", p.quiet && "첫 수가 장군 아님"]
+                            .filter(Boolean)
+                            .join(", ")}
+                          onClick={() => setPicked(p)}
+                        >
+                          {i + 1}
+                          {isSolved && (
+                            <span className={"mate-stamp" + (p.id === fresh ? " fresh" : "")} aria-hidden="true">
+                              풂
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+
+            <button type="button" className="primary big" onClick={() => show(picked)}>
+              {at + 1}번 풀기
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

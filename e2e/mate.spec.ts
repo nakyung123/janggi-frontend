@@ -8,10 +8,10 @@
 // 정답은 문제 데이터에서 읽는다. 데이터를 다시 만들어 순서가 바뀌어도 이 시험은 고치지 않는다.
 //
 // Given 폰 폭 320, 배포용 빌드, 빈 브라우저 저장소
-// When  ☰ 메뉴에서 외통 문제를 열고 1수 외통 1번을 연다   Then 문제 판이 선다
-// When  정답 수를 둔다                                   Then "외통입니다. 풀었습니다." 가 선다
-// When  목록으로 돌아간다                                 Then 1번 줄에 "풂" 이 서고 "1개 풂" 이 된다
-// When  새로고침하고 외통 문제를 다시 연다                   Then 1번 줄에 "풂" 이 그대로 있다
+// When  ☰ 메뉴에서 외통 문제를 열고 1수 길의 1번으로 [1번 풀기]   Then 문제 판이 선다
+// When  정답 수를 둔다                                         Then "외통입니다. 풀었습니다." 가 선다
+// When  목록으로 돌아간다                                       Then 1번 칸에 "풂" 이 서고 "1 / 21 풂" 이 된다
+// When  새로고침하고 외통 문제를 다시 연다                         Then 1번 칸에 "풂" 이 그대로 있다
 // 내내: 잡히지 않은 스크립트 오류가 없고, 가로 스크롤이 없다.
 
 import { readFileSync } from "node:fs";
@@ -25,7 +25,8 @@ import { AppPage, test } from "./app-page";
 const MATES: MatePuzzle[] = JSON.parse(readFileSync(new URL("../src/janggi/mates.json", import.meta.url), "utf8"));
 const 첫문제 = MATES.find((p) => p.n === 1)!;
 
-const 목록 = (page: Page) => page.getByRole("region", { name: "1수 외통" });
+/** 1수 문제의 번호 길. 외통 문제 화면은 1수 칸이 골라진 채로 열린다. */
+const 목록 = (page: Page) => page.getByRole("list", { name: "1수 외통" });
 const 첫줄 = (page: Page) => 목록(page).getByRole("button", { name: /^1번(,|$)/ });
 
 test("1수 외통 문제를 풀면 목록에 푼 표시가 서고 새로고침 뒤에도 남는다", async ({ page }) => {
@@ -39,6 +40,7 @@ test("1수 외통 문제를 풀면 목록에 푼 표시가 서고 새로고침 �
     await app.noHorizontalScroll();
 
     await 첫줄(page).click();
+    await page.getByRole("button", { name: "1번 풀기" }).click();
     await expect(page.getByRole("heading", { level: 2, name: "1수 외통 · 1번" })).toBeVisible();
     await expect(page.getByText("1수 안에 외통을 거세요.")).toBeVisible();
     await app.noHorizontalScroll();
@@ -62,7 +64,7 @@ test("1수 외통 문제를 풀면 목록에 푼 표시가 서고 새로고침 �
   await test.step("목록으로 돌아가면 1번에 푼 표시가 선다", async () => {
     await app.backToList.click();
     await expect(첫줄(page)).toHaveAccessibleName("1번, 풂");
-    await expect(목록(page).getByText("21문제 · 1개 풂")).toBeVisible();
+    await expect(page.locator(".mate-count")).toHaveText("1 / 21 풂");
   });
 
   await test.step("새로고침한 뒤 다시 열어도 푼 표시가 남아 있다", async () => {

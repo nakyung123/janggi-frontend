@@ -149,7 +149,11 @@ describe("풀기와 푼 기록", () => {
 
     render(<MateScreen />);
     const no = MATES.filter((q) => q.n === p.n).indexOf(p) + 1;
-    const 줄 = within(screen.getByRole("region", { name: `${p.n}수 외통` })).getByRole("button", {
+    // 외통 문제 화면은 1수 길로 열린다. 다른 수면 그 칸을 고른다.
+    if (p.n !== 1) {
+      fireEvent.click(within(screen.getByRole("group", { name: "몇 수 외통" })).getByRole("button", { name: `${p.n}수` }));
+    }
+    const 줄 = within(screen.getByRole("list", { name: `${p.n}수 외통` })).getByRole("button", {
       name: new RegExp(`^${no}번(,|$)`),
     });
     expect(줄.getAttribute("aria-label")).toMatch(new RegExp(`^${no}번, 풂`));

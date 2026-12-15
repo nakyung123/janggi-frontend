@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// 외통 문제 화면 - 메뉴에서 열고, 목록에서 1·2·3수 문제를 끝까지 풀고, 푼 기록이 이 기기에 남는다
+// 외통 문제 화면 - 메뉴에서 열고, 1·2·3수 번호 길에서 문제를 골라 끝까지 풀고, 푼 기록이 이 기기에 남는다
 //
 // 수는 판의 교차점을 눌러 둔다(기물 → 갈 곳). 응수는 0.5초 타이머라 풀기 시험은 가짜 시계로
 // 앞당긴다. 메뉴 시험은 App 을 띄우므로(가짜 엔진이 비동기로 답한다) 진짜 시계로 둔다.
@@ -62,9 +62,24 @@ describe("메뉴", () => {
 
 // --- 목록 ------------------------------------------------------------------------
 
-const 묶음칸 = (n: number) => screen.getByRole("region", { name: `${n}수 외통` });
+/**
+ * n수 문제의 번호 길. 위의 1수·2수·3수 가운데 그 칸이 골라져 있지 않으면 고른다(고르면 그 묶음의
+ * 안 푼 첫 문제가 골라진다).
+ */
+function 묶음칸(n: number) {
+  if (!screen.queryByRole("list", { name: `${n}수 외통` })) {
+    const 칸 = screen.getByRole("group", { name: "몇 수 외통" });
+    fireEvent.click(within(칸).getByRole("button", { name: `${n}수` }));
+  }
+  return screen.getByRole("list", { name: `${n}수 외통` });
+}
 const 줄들 = (n: number) => within(묶음칸(n)).getAllByRole("button");
 const 줄 = (n: number, no: number) => within(묶음칸(n)).getByRole("button", { name: new RegExp(`^${no}번(,|$)`) });
+/** n수 칸을 골랐을 때 길 위의 "푼 수 / 문제 수 풂". */
+const 푼수 = (n: number) => {
+  묶음칸(n);
+  return document.querySelector(".mate-count")!.textContent;
+};
 
 describe("목록", () => {
   it("1수 21 · 2수 13 · 3수 8 문제가 번호 순서로 서고, 첫 수가 장군이 아닌 문제에 그 표시가 붙는다", () => {
@@ -72,9 +87,12 @@ describe("목록", () => {
     for (const n of [1, 2, 3]) {
       const 기대 = 묶음(n).map((p, i) => [`${i + 1}번`, p.quiet && "첫 수가 장군 아님"].filter(Boolean).join(", "));
       expect(줄들(n).map((b) => b.getAttribute("aria-label"))).toEqual(기대);
-      expect(within(묶음칸(n)).getByText(`${묶음(n).length}문제 · 0개 풂`)).toBeTruthy();
+      expect(푼수(n)).toBe(`0 / ${묶음(n).length} 풂`);
     }
-    expect(screen.getAllByText("첫 수가 장군 아님")).toHaveLength(MATES.filter((p) => p.quiet).length);
+    // 고른 문제가 첫 수가 장군이 아니면 판 위 줄에도 적는다.
+    const quiet = MATES.find((p) => p.quiet)!;
+    fireEvent.click(줄(quiet.n, 묶음(quiet.n).indexOf(quiet) + 1));
+    expect(screen.getByText(/· 첫 수가 장군 아님$/)).toBeTruthy();
   });
 
   it("푼 표시는 번호 바로 뒤, 첫 수가 장군 아님은 그 뒤다", () => {
@@ -84,7 +102,7 @@ describe("목록", () => {
     render(<MateScreen />);
     const button = 줄(2, no);
     expect(button.getAttribute("aria-label")).toBe(`${no}번, 풂, 첫 수가 장군 아님`);
-    expect(button.textContent).toBe(`${no}번풂첫 수가 장군 아님`);
+    expect(button.textContent).toBe(`${no}풂`);
   });
 });
 
@@ -111,7 +129,11 @@ function 끝까지푼다(p: MatePuzzle) {
   }
 }
 
-const 연다 = (p: MatePuzzle) => fireEvent.click(줄(p.n, MATES.filter((q) => q.n === p.n).indexOf(p) + 1));
+/** 길에서 그 문제 칸을 고르고 [n번 풀기]를 누른다. */
+function 연다(p: MatePuzzle) {
+  fireEvent.click(줄(p.n, 묶음(p.n).indexOf(p) + 1));
+  fireEvent.click(screen.getByRole("button", { name: /번 풀기$/ }));
+}
 const 목록으로 = () => fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
 
 describe("풀기", () => {
@@ -140,7 +162,7 @@ describe("풀기", () => {
 
     목록으로();
     expect(줄(n, 1).getAttribute("aria-label")).toBe("1번, 풂");
-    expect(within(묶음칸(n)).getByText(`${묶음(n).length}문제 · 1개 풂`)).toBeTruthy();
+    expect(푼수(n)).toBe(`1 / ${묶음(n).length} 풂`);
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ solved: [p.id] });
   });
 
@@ -195,23 +217,28 @@ describe("풀기", () => {
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ solved: [p.id] });
   });
 
-  it("목록으로 돌아오면 맨 위가 아니라 방금 연 문제의 줄이 보이게 쪽을 옮긴다", () => {
-    // jsdom 에는 구를 화면이 없다(test/browser.ts 가 비워 둠). 어느 줄을 보이게 했는지만 본다.
-    const 굴림 = vi.spyOn(Element.prototype, "scrollIntoView");
+  it("목록으로 돌아오면 그냥 나온 문제는 그대로, 푼 문제는 다음에 풀 문제가 골라져 있다", () => {
+    const 골랐나 = (n: number, no: number) => 줄(n, no).getAttribute("aria-pressed");
     render(<MateScreen />);
-    expect(굴림).not.toHaveBeenCalled();
 
     연다(묶음(3)[7]);
     목록으로();
-    expect(굴림.mock.contexts.at(-1)).toBe(줄(3, 8));
+    expect(골랐나(3, 8)).toBe("true");
+    expect(screen.getByRole("button", { name: "8번 풀기" })).toBeTruthy();
+
+    // 풀고 돌아오면 그 묶음에서 아직 안 푼 첫 문제다.
+    연다(묶음(3)[7]);
+    끝까지푼다(묶음(3)[7]);
+    목록으로();
+    expect(골랐나(3, 1)).toBe("true");
 
     // [다음 문제]로 넘어갔으면 마지막에 연 문제로 돌아온다.
     연다(묶음(2)[12]);
     끝까지푼다(묶음(2)[12]);
     fireEvent.click(screen.getByRole("button", { name: "다음 문제" }));
     목록으로();
-    expect(굴림.mock.contexts.at(-1)).toBe(줄(3, 1));
-    굴림.mockRestore();
+    expect(골랐나(3, 1)).toBe("true");
+    expect(screen.getByRole("button", { name: "1번 풀기" })).toBeTruthy();
   });
 
   it("다음 문제는 전체 순서의 다음 문제를 열고, 마지막 문제에는 서지 않는다", () => {
@@ -251,13 +278,13 @@ describe("푼 기록", () => {
 
     render(<MateScreen />);
     expect(줄(1, 4).getAttribute("aria-label")).toBe("4번, 풂");
-    expect(within(묶음칸(1)).getByText("21문제 · 1개 풂")).toBeTruthy();
+    expect(푼수(1)).toBe("1 / 21 풂");
   });
 
   it("데이터에 없는 id 는 세지 않고 지우지도 않는다", () => {
     localStorage.setItem(KEY, JSON.stringify({ solved: ["0000000000", MATES[0].id] }));
     render(<MateScreen />);
-    expect(within(묶음칸(1)).getByText("21문제 · 1개 풂")).toBeTruthy();
+    expect(푼수(1)).toBe("1 / 21 풂");
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ solved: ["0000000000", MATES[0].id] });
   });
 
@@ -272,7 +299,7 @@ describe("푼 기록", () => {
 
     render(<MateScreen />);
     for (const n of [1, 2, 3]) {
-      expect(within(묶음칸(n)).getByText(`${묶음(n).length}문제 · 0개 풂`)).toBeTruthy();
+      expect(푼수(n)).toBe(`0 / ${묶음(n).length} 풂`);
     }
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ solved: [] });
     expect(localStorage.getItem("janggi:flipped")).toBe("true");

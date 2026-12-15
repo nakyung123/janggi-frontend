@@ -78,7 +78,9 @@ async function 오늘의문제({ page }: { page: Page }) {
   await test.step("외통 문제 목록의 그 줄에 푼 표시가 선다", async () => {
     await app.openScreen("외통 문제");
     const no = MATES.filter((q) => q.n === p.n).indexOf(p) + 1;
-    const 줄 = page.getByRole("region", { name: `${p.n}수 외통` }).getByRole("button", { name: new RegExp(`^${no}번(,|$)`) });
+    // 외통 문제 화면은 1수 길로 열린다. 다른 수면 그 칸을 고른다.
+    if (p.n !== 1) await page.getByRole("group", { name: "몇 수 외통" }).getByRole("button", { name: `${p.n}수` }).click();
+    const 줄 = page.getByRole("list", { name: `${p.n}수 외통` }).getByRole("button", { name: new RegExp(`^${no}번(,|$)`) });
     await expect(줄).toHaveAccessibleName(new RegExp(`^${no}번, 풂`));
   });
 
