@@ -51,6 +51,8 @@
   --ink: #2a2119;
   --ink-hover: #45372a;
   --on-ink: #ffffff;
+  /* 큰 버튼의 아래 두께. 먹보다 한 단계 깊다. */
+  --ink-deep: #120d08;
   /* 판 위 엔진 화살표, 포커스 링, 슬라이더처럼 '기계가 말하는 값'에만. */
   --accent: #2563eb;
   /*
@@ -360,6 +362,27 @@ button.primary {
     background: var(--ink-hover);
     border-color: var(--ink-hover);
   }
+}
+
+/*
+ * 큰 버튼 - 그 화면에서 다음에 할 일 하나(외통 문제 풀기, 규칙 장면 다음). 한 화면에 하나만 둔다.
+ *
+ * 아래에 두께 4 가 있고, 누르면 그만큼 내려앉는다. 두께는 그림자라 자리를 차지하지 않으므로
+ * 버튼이 제 아래 여백 4 를 갖는다.
+ */
+button.big {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 4px;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  box-shadow: 0 4px 0 var(--ink-deep);
+  transition: background 0.14s, transform 0.06s, box-shadow 0.06s;
+}
+
+button.big:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--ink-deep);
 }
 
 /*

@@ -284,3 +284,142 @@
   border-radius: 9999px;
   background: var(--disabled);
 }
+
+/* --- 규칙·용어: 판으로 보는 장면(LessonSlides.tsx) --------------------------- */
+
+.lesson-desc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-panel);
+}
+
+.lesson-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lesson-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lesson-card-head .learn-section-title {
+  margin-bottom: 0;
+}
+
+.lesson-count {
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 지금 판에서 일어난 일. 두 줄 높이를 잡아 글이 바뀌어도 아래가 움직이지 않는다. */
+.lesson-note {
+  min-height: calc(2em * 1.4);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  font-weight: 600;
+}
+
+.lesson-replay {
+  align-self: flex-start;
+}
+
+.lesson-score {
+  display: flex;
+  gap: 24px;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-score b {
+  font-weight: 700;
+}
+
+.lesson-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 장 점. 지금 장만 길게 늘어난 먹 막대가 된다. 눌러서 그 장으로 간다(터치 칸은 ::after 로 넓힌다). */
+.lesson-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lesson-dots button {
+  position: relative;
+  width: 8px;
+  min-height: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--line-strong);
+  transition: width 0.2s, background 0.2s;
+}
+
+.lesson-dots button::after {
+  content: "";
+  position: absolute;
+  inset: -12px -4px;
+}
+
+.lesson-dots button.active {
+  width: 24px;
+  background: var(--ink);
+}
+
+.lesson-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.lesson-buttons > button:first-child {
+  flex: none;
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+}
+
+.lesson-buttons .big {
+  flex: 1;
+}
+
+/* 용어 목록. 말이 짧아 칸이 여러 줄로 흐른다. */
+.lesson-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-terms button {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+.lesson-terms button.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .lesson-terms button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-dots button {
+    transition: none;
+  }
+}

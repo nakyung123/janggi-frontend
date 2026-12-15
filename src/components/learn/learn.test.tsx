@@ -14,17 +14,21 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import type { Board as BoardMap, Square } from "../../janggi/board";
+import { START_FEN, parseFen } from "../../janggi/board";
 import { pieceMoves } from "../../janggi/moves";
 import { toJanggiCoord } from "../../janggi/notation";
 import { OPENINGS, positionAt } from "../../janggi/openings";
+import type { PieceChar, Side } from "../../janggi/pieces";
 import { SIDE_LABEL, pieceInfo, sideOf } from "../../janggi/pieces";
 import { SETUPS } from "../../janggi/setups";
+import { kingsFacing } from "../../janggi/status";
 import { FakeEngine } from "../../test/fakeEngine";
 import { CoordsScreen } from "./CoordsScreen";
 import { OpeningsScreen } from "./OpeningsScreen";
 import type { ListItem } from "./readings";
 import { READINGS } from "./readings";
 import { ReadingsScreen } from "./ReadingsScreen";
+import { RULE_LESSONS, TERM_LESSONS } from "./lessonScenes";
 import { PIECE_LESSONS } from "./pieceScenes";
 import { PiecesScreen } from "./PiecesScreen";
 import { RulesScreen } from "./RulesScreen";
@@ -265,10 +269,12 @@ describe("기물 화면 - 설명", () => {
 describe("규칙 화면", () => {
   it("상차림 넷 - 대국 화면의 단추 순서로, 날개마다 상이 안쪽인지 바깥쪽인지 적는다", () => {
     render(<RulesScreen />);
-    const 상차림 = screen.getByRole("heading", { level: 3, name: "상차림" }).closest("section")!;
+    // 규칙 화면의 첫 장면이 상차림이다. 처음 줄과 단계마다 판 아래 줄이 하나씩 바뀐다.
+    expect(screen.getByRole("heading", { level: 3, name: "상차림" })).toBeTruthy();
+    const 상차림 = RULE_LESSONS.find((l) => l.title === "상차림")!;
     // 손으로 따졌다. 이름은 마·상 넷을 자기 왼쪽부터 읽은 것이고, 상이 사 옆이면 안쪽, 차 옆이면
     // 바깥쪽이다. 예: 마상마상은 왼쪽 상이 사 옆, 오른쪽 상이 차 옆이다.
-    expect(within(상차림).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    expect([상차림.note, ...상차림.steps.map((s) => s.note)]).toEqual([
       "마상상마: 상 둘이 안쪽",
       "상마마상: 상 둘이 바깥쪽",
       "마상마상: 오른쪽 상만 바깥쪽",
@@ -555,6 +561,63 @@ describe("읽을거리 화면", () => {
         const data = OPENINGS.filter((o) => o.lines.some((l) => l.setup === setup)).map((o) => o.name).sort();
         expect([setup, said]).toEqual([setup, data]);
       }
+    }
+  });
+});
+
+// --- 규칙·용어 장면 -------------------------------------------------------------
+//
+// 장면은 "장군!" "외통!" "빅장!" 을 판 위에 띄운다. 그 말이 판과 맞는지 행마 계산(janggi/moves.ts)으로
+// 따진다. 장군은 궁 자리가 상대 기물의 갈 곳에 들었는지, 외통은 장군을 받은 쪽의 어떤 수로도 그것이
+// 풀리지 않는지다. 빅장 판정은 대국이 쓰는 kingsFacing 을 그대로 쓴다.
+
+describe("규칙·용어 장면이 판과 맞는다", () => {
+  const 궁자리 = (b: BoardMap, side: Side) => Object.keys(b).find((s) => b[s] === (side === "cho" ? "K" : "k"));
+  const 잡힌다 = (b: BoardMap, side: Side) => {
+    const king = 궁자리(b, side);
+    if (!king) return false;
+    return Object.keys(b).some((s) => sideOf(b[s] as PieceChar) !== side && pieceMoves(b, s).includes(king));
+  };
+  const 옮김 = (b: BoardMap, from: string, to: string): BoardMap => {
+    const n = { ...b };
+    n[to] = n[from];
+    delete n[from];
+    return n;
+  };
+  /** 장군을 받은 쪽이 둘 수 있는 수 가운데 장군이 풀리는 수(궁을 비키기·막기·잡기) */
+  const 풀리는수 = (b: BoardMap, side: Side) =>
+    Object.keys(b)
+      .filter((s) => sideOf(b[s] as PieceChar) === side)
+      .flatMap((s) => pieceMoves(b, s).map((t) => [s, t] as const))
+      .filter(([s, t]) => !잡힌다(옮김(b, s, t), side));
+
+  const 장면들 = [...RULE_LESSONS, ...TERM_LESSONS];
+
+  it.each(장면들.map((l) => [l.title, l] as const))("%s", (_, lesson) => {
+    let board = lesson.board;
+    for (const step of lesson.steps) {
+      if ("board" in step) {
+        board = step.board;
+        continue;
+      }
+      if ("pass" in step) continue;
+      const [from, to] = step.move;
+      // 그 수가 그 기물이 갈 수 있는 곳인지부터 본다.
+      expect(pieceMoves(board, from), `${lesson.title}: ${from}→${to}`).toContain(to);
+      board = 옮김(board, from, to);
+      if (step.checked !== undefined) {
+        for (const side of ["cho", "han"] as Side[]) {
+          expect(잡힌다(board, side), `${lesson.title}: ${step.note} (${side})`).toBe(step.checked === side);
+        }
+      }
+      if (step.mate) {
+        expect(step.checked).toBeTruthy();
+        expect(풀리는수(board, step.checked as Side), `${lesson.title}: 외통인데 풀리는 수`).toEqual([]);
+      } else if (step.checked) {
+        // 외통이라고 하지 않은 장군은 풀 길이 있어야 한다.
+        expect(풀리는수(board, step.checked).length, `${lesson.title}: 풀 길`).toBeGreaterThan(0);
+      }
+      expect(kingsFacing({ ...parseFen(START_FEN), board }), `${lesson.title}: 빅장`).toBe(step.facing === true);
     }
   });
 });
