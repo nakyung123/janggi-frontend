@@ -6,7 +6,7 @@
 //
 // Given 폰 폭 320, 배포용 빌드
 // When  ☰ 메뉴를 연다                            Then 연습 아래 끝내기·국면 연습이 선다
-// When  끝내기 2번을 열고 힌트의 수를 따라 둔다     Then 내 수마다 AI 의 수가 판에 서고, 판이 끝나면 결과 줄과 [다시 하기]
+// When  끝내기 2번을 열고 힌트의 수를 따라 둔다     Then AI 의 수가 한 번 이상 판에 서고, 판이 끝나면 결과 줄과 [다시 하기]
 // When  [다시 하기]                               Then 시작 국면이 다시 선다
 // 내내: 잡히지 않은 스크립트 오류가 없고, 가로 스크롤이 없다.
 //
@@ -58,7 +58,7 @@ test("끝내기 국면을 골라 AI 와 이어 두면 AI 의 수가 판에 서�
   });
 
   let 시작판 = "";
-  await test.step("2번을 열고 힌트의 수를 따라 두면 내 수마다 AI 의 수가 판에 서고, 끝나면 결과가 선다", async () => {
+  await test.step("2번을 열고 힌트의 수를 따라 두면 AI 의 수가 한 번 이상 판에 서고, 끝나면 결과가 선다", async () => {
     await page.getByRole("button", { name: /^2번 / }).click();
     await expect(page.getByText(/외통을 거세요\.|버티세요\./)).toBeVisible();
     await app.noHorizontalScroll();
