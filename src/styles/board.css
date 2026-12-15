@@ -275,3 +275,49 @@
   }
 }
 
+/*
+ * 복기 등급 표(아쉬운 수 · 큰 실수). 등급 색 바탕에 흰 글자. 기물에 걸쳐 붙고, 수를 옮길 때마다
+ * 살짝 튀어나온다. 색은 복기 칸의 등급 글자와 같다(review.css 의 --g-*).
+ */
+.board .grade-badge {
+  pointer-events: none;
+}
+
+.board .grade-badge-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: grade-badge 0.28s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.board .grade-badge rect {
+  stroke: var(--panel);
+  stroke-width: 3;
+}
+
+.board .grade-badge.inaccuracy rect {
+  fill: var(--g-inaccuracy);
+}
+
+.board .grade-badge.blunder rect {
+  fill: var(--g-blunder);
+}
+
+.board .grade-badge text {
+  fill: var(--on-ink);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+@keyframes grade-badge {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .grade-badge-body {
+    animation: none;
+  }
+}

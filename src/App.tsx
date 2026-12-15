@@ -81,7 +81,7 @@ import { arrowOf, describeMove, splitMove } from "./janggi/notation";
 import type { PieceChar, PieceType, Side } from "./janggi/pieces";
 import { sideOf } from "./janggi/pieces";
 import { repeatCandidate, withoutRepeat } from "./janggi/repetition";
-import { bestArrowOf, canPracticeFrom } from "./janggi/review";
+import { GRADE_LABEL, bestArrowOf, canPracticeFrom } from "./janggi/review";
 import type { SavedGame } from "./janggi/savedGame";
 import { isSavedGame } from "./janggi/savedGame";
 import { applySetup, detectSetup } from "./janggi/setups";
@@ -1053,6 +1053,14 @@ export default function App() {
    */
   const bestArrow = openGame && !practice ? bestArrowOf(currentReview) : arrowOf(hint.move);
 
+  /** 판 위 등급 표. 복기한 판에서 지금 보는 수가 아쉬운 수·큰 실수일 때만, 그 수가 도착한 자리에. */
+  const gradeBadge = useMemo(() => {
+    if (!currentReview || (currentReview.grade !== "inaccuracy" && currentReview.grade !== "blunder")) return null;
+    const to = /^[a-i]\d+([a-i]\d+)$/.exec(history[cursor]?.move ?? "")?.[1];
+    if (!to) return null;
+    return { square: to, text: GRADE_LABEL[currentReview.grade], tone: currentReview.grade };
+  }, [currentReview, history, cursor]);
+
   /** 대국 칸(연습 중이면 연습 칸) 제목 줄의 힌트 한 줄. 한수쉼은 화살표로 그릴 수 없어 이 줄만 말한다. */
   const hintNote = hint.searching
     ? "힌트를 찾는 중…"
@@ -1231,6 +1239,7 @@ export default function App() {
                   // 지금 보고 있는 국면이 방금 난 그 국면일 때만 난다. 두 탭 모두에서.
                   flyMove={fly && fly.ply === cursor ? fly : null}
                   callout={mode === "play" || practicing ? callouts.callout : null}
+                  gradeBadge={gradeBadge}
                 />
               </div>
 

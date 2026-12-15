@@ -351,6 +351,17 @@ describe("실수한 곳부터 다시", () => {
     expect(다시두기(), "1수째 - 나의 최선수").toBeNull();
   });
 
+  it("판 위 등급 표는 아쉬운 수·큰 실수에만, 그 수로 기물이 도착한 자리에 붙는다", async () => {
+    await 복기한판을연다();
+    const 표 = () => document.querySelector(".board .grade-badge");
+    expect(표(), "4수째 - 한의 최선수").toBeNull();
+    이전();
+    expect(표()?.textContent, "3수째 - 나의 큰 실수").toBe("큰 실수");
+    expect(표()?.getAttribute("data-square"), "e4e5 의 도착 자리").toBe("e5");
+    이전();
+    expect(표(), "2수째 - 최선수").toBeNull();
+  });
+
   it("누르면 그 수를 두기 전 국면이 서고, 내가 두면 엔진이 이어 둔다. 두던 판은 그대로다", async () => {
     await 복기한판을연다();
     const 두던판 = localStorage.getItem("janggi:game");
