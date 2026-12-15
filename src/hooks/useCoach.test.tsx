@@ -149,6 +149,24 @@ describe("재기", () => {
     expect(fake().onceCalls[0]).toMatchObject({ key: START_KEY, limits: COACH_LIMITS });
   });
 
+  it("미리 재기가 끝나기 전에 두어도 미리 재기가 끊기지 않는다", async () => {
+    // 진짜 엔진처럼 stop() 이 돌고 있는 한 국면 탐색을 끊게 한다. 합법수 훅(useAnalysis)은 국면이 바뀌면
+    // stop() 을 부르므로, 내 수를 두자마자 그 훅의 국면이 바뀌면 덜 끝난 미리 재기가 끊긴다.
+    fake().honorStop = true;
+    fake().holdOnce = true;
+    const hook = 띄운다();
+    await 연다(hook);
+    await waitFor(() => expect(fake().onceCalls).toHaveLength(1));
+    둔다(hook, "c4c5");
+    expect(hook.result.current.phase).toBe("measuring");
+    await 잠깐(300);
+    expect(fake().cutOnce).toBe(0);
+    act(() => fake().releaseOnce());
+    await waitFor(() => expect(hook.result.current.review).not.toBeNull());
+    expect(hook.result.current.review!.scoreBefore).toBeCloseTo(scoreFor(0.6), 6);
+    expect(hook.result.current.review!.best).toBe("a1a2");
+  });
+
   it("재는 동안 aiSearching 은 거짓이고, analyzeOnce 의 실력은 모두 20 이다", async () => {
     const hook = 띄운다();
     await 연다(hook);
