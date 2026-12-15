@@ -14,6 +14,12 @@ export type CoachStop = "go" | "pause";
  */
 export const stopOf = (grade: MoveGrade): CoachStop => (grade === "blunder" ? "pause" : "go");
 
+/**
+ * 아쉬운 수 뒤 AI 가 두기까지 기다리는 시간(ms). 둔 직후 판에 AI의 수 화살표가 서는데, AI 가 바로 두면 화살표가
+ * 사라져 볼 틈이 없었다(사용자 결정, 2026-12-15). 멈추지는 않는다 - 멈추는 것은 큰 실수뿐이다(stopOf).
+ */
+export const INACCURACY_SHOW_MS = 2_000;
+
 /** 코치가 매긴 내 수 하나. */
 export interface CoachMark {
   /** 이 수를 둔 뒤의 수 번호(history 의 자리) */

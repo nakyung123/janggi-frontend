@@ -35,7 +35,7 @@ import type { EngineStatus } from "../engine/useEngine";
 import type { Position, Square } from "../janggi/board";
 import { START_FEN, parseFen, undoTarget } from "../janggi/board";
 import type { CoachMark, CoachTally } from "../janggi/coach";
-import { stopOf, tallyOf } from "../janggi/coach";
+import { INACCURACY_SHOW_MS, stopOf, tallyOf } from "../janggi/coach";
 import type { HistoryEntry } from "../janggi/history";
 import { movesOf, nextEntry, startHistory } from "../janggi/history";
 import { arrowOf, describeMove, splitMove } from "../janggi/notation";
@@ -376,7 +376,9 @@ export function useCoach(options: Options): CoachBoard {
   );
 
   // AI 가 둔다. 대국 탭·끝내기와 같다: 탐색이 끝난 수를 뜸을 들여 두고, 같은 국면에서 두 번 두지 않는다.
+  // 바로 앞 내 수가 아쉬운 수면 뜸을 늘린다 - 그 판에 선 AI의 수 화살표를 볼 시간(INACCURACY_SHOW_MS).
   const playedFor = useRef<string | null>(null);
+  const afterInaccuracy = review !== null && review.index === cursor && review.grade === "inaccuracy";
   useEffect(() => {
     const key = positionKey(ref);
     playedFor.current = forgetIfMoved(playedFor.current, key);
@@ -392,9 +394,9 @@ export function useCoach(options: Options): CoachBoard {
     const timer = window.setTimeout(() => {
       playedFor.current = key;
       place(from, to, true, false);
-    }, MIN_THINK_MS);
+    }, afterInaccuracy ? Math.max(MIN_THINK_MS, INACCURACY_SHOW_MS) : MIN_THINK_MS);
     return () => window.clearTimeout(timer);
-  }, [aiTurn, snapshot, ref, place, banned, playable]);
+  }, [aiTurn, snapshot, ref, place, banned, playable, afterInaccuracy]);
 
   // --- 판 만지기 -----------------------------------------------------------------
 

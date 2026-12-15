@@ -14,6 +14,7 @@ import { COACH_LIMITS } from "../engine/levels";
 import type { PositionRef } from "../engine/types";
 import type { EngineStatus } from "../engine/useEngine";
 import { START_FEN } from "../janggi/board";
+import { INACCURACY_SHOW_MS } from "../janggi/coach";
 import { splitMove } from "../janggi/notation";
 import { reviewAt, readLook } from "../janggi/review";
 import { clearTroubles, lastTrouble } from "../report/errors";
@@ -90,7 +91,8 @@ describe("멈춤", () => {
     const hook = 띄운다();
     await 연다(hook);
     둔다(hook, "c4c5");
-    await waitFor(() => expect(hook.result.current.controls.last).toBe(2));
+    // 아쉬운 수 뒤에는 AI 가 2초 뒤에 둔다(INACCURACY_SHOW_MS).
+    await waitFor(() => expect(hook.result.current.controls.last).toBe(2), { timeout: 4000 });
     await waitFor(() => expect(hook.result.current.phase).toBe("mine"));
     expect(hook.result.current.review?.grade).toBe("inaccuracy");
 
@@ -99,6 +101,27 @@ describe("멈춤", () => {
     await waitFor(() => expect(hook.result.current.controls.last).toBe(4));
     await waitFor(() => expect(hook.result.current.phase).toBe("mine"));
     expect(hook.result.current.review?.grade).toBe("good");
+  });
+
+  it("아쉬운 수 뒤에는 AI 가 2초 기다렸다 두고, 그동안 AI의 수 화살표가 선다. 좋은 수 뒤에는 기다리지 않는다", async () => {
+    const hook = 띄운다();
+    await 연다(hook);
+    둔다(hook, "c4c5");
+    await waitFor(() => expect(hook.result.current.review?.grade).toBe("inaccuracy"));
+    const 매김 = Date.now();
+    expect(hook.result.current.view.bestMove).toEqual({ from: "a1", to: "a2" });
+    await waitFor(() => expect(hook.result.current.controls.last).toBe(2), { timeout: 4000 });
+    const 아쉬운수뒤 = Date.now() - 매김;
+    expect(아쉬운수뒤).toBeGreaterThanOrEqual(INACCURACY_SHOW_MS);
+    // AI 가 두면 화살표는 지운다(다음 내 차례에 남으면 힌트로 읽힌다).
+    expect(hook.result.current.view.bestMove).toBeNull();
+
+    await waitFor(() => expect(hook.result.current.view.canPick("e4")).toBe(true));
+    둔다(hook, "e4e5");
+    await waitFor(() => expect(hook.result.current.review?.grade).toBe("good"));
+    const 좋은수매김 = Date.now();
+    await waitFor(() => expect(hook.result.current.controls.last).toBe(4), { timeout: 4000 });
+    expect(Date.now() - 좋은수매김).toBeLessThan(INACCURACY_SHOW_MS);
   });
 
   it("다시 두기는 내 수를 물리고 미리 잰 것을 다시 쓴다", async () => {
@@ -192,7 +215,7 @@ describe("재기", () => {
     await 연다(hook);
     await waitFor(() => expect(fake().onceCalls).toHaveLength(1));
     fake().holdOnce = true;
-    둔다(hook, "c4c5");
+    둔다(hook, "e4e5");
     expect(hook.result.current.phase).toBe("measuring");
     expect(hook.result.current.aiSearching).toBe(false);
     await 잠깐(300);
@@ -229,7 +252,7 @@ describe("재기", () => {
     try {
       const hook = 띄운다();
       await 연다(hook);
-      둔다(hook, "c4c5");
+      둔다(hook, "e4e5");
       await waitFor(() => expect(hook.result.current.phase).toBe("failed"));
       expect(hook.result.current.review).toBeNull();
       expect(hook.result.current.tally).toEqual({ best: 0, good: 0, inaccuracy: 0, blunder: 0, fixed: 0 });
@@ -239,7 +262,7 @@ describe("재기", () => {
 
       fail = false;
       act(() => hook.result.current.remeasure());
-      await waitFor(() => expect(hook.result.current.review?.grade).toBe("inaccuracy"));
+      await waitFor(() => expect(hook.result.current.review?.grade).toBe("good"));
       await waitFor(() => expect(hook.result.current.controls.last).toBe(2));
     } finally {
       spy.mockRestore();
@@ -312,8 +335,8 @@ describe("판 요약", () => {
     둔다(hook, "a4a5");
     await waitFor(() => expect(hook.result.current.phase).toBe("paused"));
     act(() => hook.result.current.retry());
-    await waitFor(() => expect(hook.result.current.view.canPick("c4")).toBe(true));
-    둔다(hook, "c4c5");
+    await waitFor(() => expect(hook.result.current.view.canPick("e4")).toBe(true));
+    둔다(hook, "e4e5");
     await waitFor(() => expect(hook.result.current.controls.last).toBe(2));
     await waitFor(() => expect(hook.result.current.phase).toBe("mine"));
     act(() => hook.result.current.controls.onUndo());
