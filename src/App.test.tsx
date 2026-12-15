@@ -1503,6 +1503,30 @@ describe("끝내기", () => {
     expect(깬기록()).toBeNull();
   });
 
+  it("[처음으로]로 되짚은 자리에서 두면 무르기를 쓴 것과 같아, 이뤄도 깬 국면으로 남기지 않는다", async () => {
+    // 무르기 시험과 같은 까닭으로 둘째 국면을 쓴다. 되짚기는 무르기 버튼이 아니라 [처음으로]다 - 무르기를 누르면
+    // 그것만으로 남기지 않게 되어, 되짚은 자리에서 둔 것을 따로 볼 수 없다.
+    const 국면 = positionsOf("endgame")[1];
+    await start();
+    메뉴("끝내기");
+    국면열기(국면);
+    const 시작자리 = Object.keys(parseFen(국면.fen).board).sort().join(",");
+    const 앞답 = engine().answers.length;
+    await 내가둠(국면);
+    await waitFor(() => expect(engine().answers.length).toBeGreaterThan(앞답), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText("내 차례")).toBeTruthy(), { timeout: 3000 });
+
+    fireEvent.click(screen.getByRole("button", { name: "처음으로" }));
+    expect(자리들()).toBe(시작자리);
+
+    // 시작 국면에서 같은 첫 수를 다시 둔다. 이번에는 그 뒤 국면을 외통으로 만든다.
+    engine().probeAnswer = (ref) => (ref.moves.length === 1 ? { legal: [], checkers: ["a1"] } : null);
+    await 내가둠(국면);
+    await waitFor(() => expect(screen.getByText("목표를 이뤘습니다.")).toBeTruthy());
+    expect(screen.getByText("힌트나 무르기를 써서 깬 국면으로 남기지 않습니다.")).toBeTruthy();
+    expect(깬기록()).toBeNull();
+  });
+
   it("힌트를 쓴 판은 이뤄도 깬 국면으로 남기지 않는다", async () => {
     await start();
     메뉴("끝내기");
