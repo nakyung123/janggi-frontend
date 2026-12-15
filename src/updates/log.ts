@@ -24,6 +24,13 @@ export interface Release {
 /** 새 항목은 맨 위에 붙인다. 맨 위가 곧 지금 버전이다. */
 export const UPDATES: Release[] = [
   {
+    version: "0.3.1",
+    date: "2026.12.15",
+    items: [
+      "연습에 코치 대국이 생겼어요. AI와 두는 동안 내 수마다 등급과 AI가 고른 수를 바로 알려 드려요. 큰 실수를 두면 AI가 두기 전에 멈추니, 다시 두실 수 있어요.",
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026.12.15",
     items: [
