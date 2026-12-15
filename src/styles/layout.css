@@ -556,21 +556,6 @@
   }
 }
 
-/* 스크롤 막대를 얇고 옅게 — 패널마다 막대가 굵으면 화면이 소란스럽다. */
-.side-col::-webkit-scrollbar {
-  width: 9px;
-}
-
-.side-col::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 99px;
-  border: 2px solid var(--bg);
-}
-
-.side-col::-webkit-scrollbar-track {
-  background: transparent;
-}
-
 /* --- 낮은 화면 ---------------------------------------------------------- */
 /* 세로가 짧으면 위 여백과 틈을 줄인다. 판에 줄 높이를 한 줄이라도 더 만든다. */
 

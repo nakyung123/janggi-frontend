@@ -191,6 +191,15 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  /*
+   * 스크롤 막대는 어디에도 그리지 않는다(사용자가 2026-12-15 에 정했다). 구르는 칸은 휠·손가락·
+   * 키보드로 그대로 구른다. 막대만 안 보인다.
+   */
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* 풀스크린 배치의 밑바탕. 페이지 자체는 절대 스크롤되지 않고,

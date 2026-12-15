@@ -195,21 +195,6 @@
   gap: 24px;
 }
 
-/* 스크롤 막대는 오른쪽 칸(layout.css 의 .side-col)과 같은 모양 - 얇고 옅게. 테는 창 바탕색이다. */
-.updates-body::-webkit-scrollbar {
-  width: 9px;
-}
-
-.updates-body::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 99px;
-  border: 2px solid var(--panel);
-}
-
-.updates-body::-webkit-scrollbar-track {
-  background: transparent;
-}
-
 /* 날짜가 이 묶음의 제목이다. 버전은 옆에 옅게 - 제보할 때 짚을 것이 이 글자다. */
 .updates-when {
   display: flex;
