@@ -435,6 +435,28 @@ function advance(board: Board, move: string): Board {
 }
 
 /**
+ * 수순을 앞에서부터 둬 가며 만든 판. boards[m] 이 m 번째 수를 두기 직전의 판이다.
+ *
+ * 같은 수순 배열로 여러 번 부르면(runReview 는 한 판의 모든 수에 reviewAt 을 부른다) 만든 판을
+ * 다시 쓴다. 부를 때마다 처음부터 두면 200수 판에서 판 복사가 약 2만 번이라, 가짜 엔진으로 잰
+ * 복기 한 번이 4ms 에서 196ms 로 늘었다(2026-12-15). 열쇠가 배열 자체라 배열이 버려지면 같이 사라진다.
+ */
+const boardCache = new WeakMap<readonly string[], { startFen: string; boards: Board[] }>();
+
+function boardsUpTo(startFen: string, moves: readonly string[], m: number): Board[] {
+  let hit = boardCache.get(moves);
+  if (!hit || hit.startFen !== startFen) {
+    hit = { startFen, boards: [parseFen(startFen).board] };
+    boardCache.set(moves, hit);
+  }
+  const { boards } = hit;
+  while (boards.length <= m && boards.length <= moves.length) {
+    boards.push(advance(boards[boards.length - 1], moves[boards.length - 1]));
+  }
+  return boards;
+}
+
+/**
  * 한 국면을 엔진에게 물어 얻은 것. 1차와 2차가 같은 모양으로 담는다. 코치 대국도 이 모양으로 담는다.
  * (내 실수 문제의 `mistakes.ts` `Look` 과는 다른 것이다.)
  */
@@ -487,16 +509,15 @@ export async function reviewAt(
     }
   }
 
-  let board = parseFen(startFen).board;
-  for (let i = 0; i < m; i++) board = advance(board, moves[i]);
+  const boards = boardsUpTo(startFen, moves, m + 1);
   const startsWithCho = startFen.split(/\s+/)[1] !== "b";
 
   return {
     ...reviewMove({
       index: m + 1,
       mover: ((m % 2 === 0) === startsWithCho ? "cho" : "han") as Side,
-      before: board,
-      after: advance(board, played),
+      before: boards[m],
+      after: boards[m + 1],
       played,
       best,
       replyPv: after?.pv ?? [],
