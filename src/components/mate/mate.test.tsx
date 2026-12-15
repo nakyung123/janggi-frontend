@@ -46,17 +46,15 @@ describe("메뉴", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "새 대국" })).toBeTruthy());
 
     const 왼쪽메뉴 = screen.getByRole("complementary", { name: "왼쪽 메뉴" });
-    const 모드 = within(왼쪽메뉴).getByRole("navigation", { name: "모드" });
-    const 문제묶음 = [...모드.querySelectorAll(".menu-group")].find(
-      (g) => g.querySelector(".menu-heading")?.textContent === "문제"
-    )!;
-    expect([...문제묶음.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["외통 문제", "오늘의 문제", "시간 도전", "혼자 장기", "내 실수 문제"]);
-    fireEvent.click(within(모드).getByRole("button", { name: "외통 문제" }));
+    const 문제묶음 = within(왼쪽메뉴).getByRole("group", { name: "문제" });
+    expect(within(문제묶음).getAllByRole("button").map((b) => b.textContent)).toEqual(["외통 문제", "오늘의 문제", "시간 도전", "혼자 장기", "내 실수 문제"]);
+    fireEvent.click(within(문제묶음).getByRole("button", { name: "외통 문제" }));
     expect(screen.getByRole("heading", { level: 2, name: "외통 문제" })).toBeTruthy();
 
+    // 폰 메뉴 칸은 지금 화면이 든 묶음(문제)을 펼친 채로 열린다.
     fireEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
     const 폰메뉴 = screen.getByRole("dialog", { name: "메뉴" });
-    expect(within(폰메뉴).getByRole("button", { name: "외통 문제" })).toBeTruthy();
+    expect(within(within(폰메뉴).getByRole("group", { name: "문제" })).getByRole("button", { name: "외통 문제" })).toBeTruthy();
   });
 });
 

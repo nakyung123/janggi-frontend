@@ -151,10 +151,9 @@ describe("메뉴와 목록", () => {
     render(<App />);
     await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
     const 왼쪽메뉴 = screen.getByRole("complementary", { name: "왼쪽 메뉴" });
-    const 문제묶음 = [...왼쪽메뉴.querySelectorAll(".menu-group")].find(
-      (g) => g.querySelector(".menu-heading")?.textContent === "문제"
-    )!;
-    const 항목 = [...문제묶음.querySelectorAll("button")].map((b) => b.textContent);
+    const 항목 = within(within(왼쪽메뉴).getByRole("group", { name: "문제" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
     expect(항목[항목.length - 1]).toBe("내 실수 문제");
   });
 

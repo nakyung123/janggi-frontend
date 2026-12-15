@@ -48,6 +48,7 @@ test("끝내기 국면을 골라 AI 와 이어 두면 AI 의 수가 판에 서�
     await page.goto("/");
     await page.getByRole("button", { name: "메뉴 열기" }).click();
     const nav = page.getByRole("dialog", { name: "메뉴" }).getByRole("navigation", { name: "모드" });
+    await nav.getByRole("button", { name: "연습", exact: true }).click();
     await expect(nav.getByRole("button", { name: "끝내기", exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "국면 연습", exact: true })).toBeVisible();
     await nav.getByRole("button", { name: "끝내기", exact: true }).click();

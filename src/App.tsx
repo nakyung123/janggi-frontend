@@ -1161,6 +1161,14 @@ export default function App() {
     />
   );
 
+  // 로그인·로그아웃. 넓은 화면은 왼쪽 메뉴 맨 아래, 폰은 헤더와 ☰ 메뉴 칸(한 폭에 한 자리).
+  const account = {
+    loggedIn: server.loggedIn,
+    loginPath: server.loginPath,
+    busy: server.busy,
+    onSignOut: server.signOut,
+  };
+
   return (
     <div className={"app" + (Page || booting ? " on-page" : "")}>
       <SideNav
@@ -1169,19 +1177,17 @@ export default function App() {
         onMode={goMode}
         onUpdates={() => setUpdatesOpen(true)}
         onNotice={() => setNoticeOpen(true)}
+        account={narrow ? undefined : account}
       />
       <AppHeader
+        problems={problems}
+        spoken={spoken}
+        account={narrow ? account : undefined}
         menu={MENU}
         mode={mode}
         onMode={goMode}
-        problems={problems}
-        spoken={spoken}
         onUpdates={() => setUpdatesOpen(true)}
         onNotice={() => setNoticeOpen(true)}
-        loggedIn={server.loggedIn}
-        loginPath={server.loginPath}
-        busy={server.busy}
-        onSignOut={server.signOut}
       />
       {/* 처음부터 있어야 새 말을 읽어 준다. 내용이 없어도 요소는 남겨 둔다. */}
       <p className="sr-only" role="status">

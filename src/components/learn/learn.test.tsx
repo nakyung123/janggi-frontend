@@ -53,10 +53,15 @@ function 폰메뉴() {
   return screen.getByRole("dialog", { name: "메뉴" });
 }
 
-/** 메뉴에서 "배우기" 묶음 이름 아래에 선 항목들. */
+/**
+ * 메뉴에서 "배우기" 묶음을 펼친 칸의 항목들. 왼쪽 메뉴는 펼친 칸이 늘 붙어 있고(CSS 가 숨긴다),
+ * 폰 메뉴 칸은 묶음을 눌러야 붙는다.
+ */
 function 배우기항목(menu: HTMLElement) {
-  const heading = within(within(menu).getByRole("navigation", { name: "모드" })).getByText("배우기");
-  return within(heading.parentElement as HTMLElement)
+  if (!within(menu).queryByRole("group", { name: "배우기" })) {
+    fireEvent.click(within(menu).getByRole("button", { name: "배우기" }));
+  }
+  return within(within(menu).getByRole("group", { name: "배우기" }))
     .getAllByRole("button")
     .map((b) => b.textContent);
 }
@@ -82,7 +87,9 @@ describe("메뉴", () => {
     expect(screen.queryByRole("heading", { level: 2, name })).toBeNull();
     expect(screen.getByRole("button", { name: "새 대국" })).toBeTruthy();
 
-    fireEvent.click(within(폰메뉴()).getByRole("button", { name }));
+    const 폰 = 폰메뉴();
+    fireEvent.click(within(폰).getByRole("button", { name: "배우기" }));
+    fireEvent.click(within(폰).getByRole("button", { name }));
     expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
   });
 });

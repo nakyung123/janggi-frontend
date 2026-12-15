@@ -8,9 +8,9 @@
 //
 // 여기서는 진짜 목록 뒤에 임시 화면 둘(같은 묶음)을 붙여 App 을 띄운다. 기대하는 메뉴는
 // 목록에서 만든다(menuOf) - 다른 세션이 목록에 화면을 더해도 이 시험은 고치지 않는다.
-// 어느 폭에서 어느
-// 메뉴가 보이는지는 CSS 가 정하고 jsdom 은 CSS 를 읽지 않는다 - 그래서 두 메뉴가 다 붙어
-// 있고, 각각 안에서 찾는다.
+// 어느 폭에서 어느 메뉴가 보이는지는 CSS 가 정하고 jsdom 은 CSS 를 읽지 않는다 - 그래서 두
+// 메뉴가 다 붙어 있고, 각각 안에서 찾는다. 왼쪽 메뉴의 옆으로 펼친 칸은 늘 붙어 있고(CSS 가
+// 숨긴다), 폰 메뉴 칸은 묶음을 눌러 펼쳐야 항목이 붙는다.
 
 import "./test/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -81,10 +81,24 @@ function 폰메뉴() {
   fireEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
   return screen.getByRole("dialog", { name: "메뉴" });
 }
+/** 폰 메뉴 칸을 열고, 항목이 든 묶음을 펼쳐(닫혀 있으면) 그 항목을 누른다. */
+function 폰메뉴로(name: string) {
+  const menu = 폰메뉴();
+  if (!within(menu).queryByRole("button", { name })) {
+    const g = menuOf(SCREENS).find((g) => g.items.some((i) => i.label === name))!;
+    fireEvent.click(within(menu).getByRole("button", { name: g.label }));
+  }
+  fireEvent.click(within(menu).getByRole("button", { name }));
+}
+const 모드 = (box: HTMLElement) => within(box).getByRole("navigation", { name: "모드" });
+/** 펼치는 묶음 줄(aria-expanded 가 있다)의 이름들. */
+const 묶음줄 = (box: HTMLElement) =>
+  Array.from(모드(box).querySelectorAll("[aria-expanded]")).map((b) => b.textContent);
+/** 누르면 화면이 서는 줄 - 펼친 항목과, 항목이 하나뿐인 묶음 줄. */
 const 항목들 = (box: HTMLElement) =>
-  within(within(box).getByRole("navigation", { name: "모드" }))
-    .getAllByRole("button")
-    .map((b) => b.textContent);
+  Array.from(모드(box).querySelectorAll(".menu-item, .nav-group:not([aria-expanded])")).map(
+    (b) => b.textContent,
+  );
 
 describe("메뉴 목록에 한 줄", () => {
   it("목록의 화면이 폰 메뉴와 왼쪽 메뉴에 같은 순서로 다 뜬다", async () => {
@@ -92,18 +106,33 @@ describe("메뉴 목록에 한 줄", () => {
     const 기대 = menuOf(SCREENS).flatMap((g) => g.items.map((i) => i.label));
     expect(기대).toEqual(expect.arrayContaining(["대국", "기보", "임시 하나", "임시 둘"]));
     expect(항목들(왼쪽메뉴())).toEqual(기대);
-    expect(항목들(폰메뉴())).toEqual(기대);
+
+    // 폰 메뉴 칸은 한 번에 한 묶음만 펼친다. 묶음마다 펼쳐 모은다.
+    const 폰 = 폰메뉴();
+    const 모은것: (string | null)[] = [];
+    for (const g of menuOf(SCREENS)) {
+      if (g.items.length === 1) {
+        모은것.push(within(모드(폰)).getByRole("button", { name: g.label }).textContent);
+        continue;
+      }
+      fireEvent.click(within(폰).getByRole("button", { name: g.label }));
+      모은것.push(
+        ...Array.from(within(폰).getByRole("group", { name: g.label }).querySelectorAll(".menu-item")).map(
+          (b) => b.textContent,
+        ),
+      );
+      fireEvent.click(within(폰).getByRole("button", { name: g.label }));
+    }
+    expect(모은것).toEqual(기대);
   });
 
-  it("묶음 이름은 menuOf 가 정한 것만 두 메뉴에 선다", async () => {
+  it("항목이 둘 이상인 묶음만 펼치는 줄로 두 메뉴에 선다", async () => {
     await start();
-    const 묶음이름 = (box: HTMLElement) =>
-      Array.from(box.querySelectorAll(".menu-heading")).map((e) => e.textContent);
-    const 기대 = menuOf(SCREENS).flatMap((g) => (g.heading ? [g.heading] : []));
+    const 기대 = menuOf(SCREENS).flatMap((g) => (g.items.length > 1 ? [g.label] : []));
     // 임시 화면 둘이 같은 묶음이라 적어도 그 이름은 선다.
     expect(기대).toContain("배우기");
-    expect(묶음이름(왼쪽메뉴())).toEqual(기대);
-    expect(묶음이름(폰메뉴())).toEqual(기대);
+    expect(묶음줄(왼쪽메뉴())).toEqual(기대);
+    expect(묶음줄(폰메뉴())).toEqual(기대);
   });
 
   it("왼쪽 메뉴에서 누르면 그 화면이 서고 판은 내려가며, 대국을 누르면 판이 돌아온다", async () => {
@@ -120,7 +149,7 @@ describe("메뉴 목록에 한 줄", () => {
 
   it("폰 메뉴에서 누르면 그 화면이 서고 메뉴는 닫힌다", async () => {
     await start();
-    fireEvent.click(within(폰메뉴()).getByRole("button", { name: "임시 둘" }));
+    폰메뉴로("임시 둘");
     expect(screen.getByText("임시 둘 화면")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "메뉴" })).toBeNull();
   });
@@ -149,7 +178,7 @@ describe("엔진이 뜨기 전", () => {
     expect(screen.getByText("장기판을 띄우지 못했습니다.")).toBeTruthy();
     expect(screen.queryByRole("grid", { name: "장기판" })).toBeNull();
 
-    fireEvent.click(within(폰메뉴()).getByRole("button", { name: "임시 둘" }));
+    폰메뉴로("임시 둘");
     expect(screen.getByText("임시 둘 화면")).toBeTruthy();
 
     // 기보 자리도 판 자리다. 엔진 없이 빈 판이나 목록으로 때우지 않는다.
@@ -187,7 +216,7 @@ describe("복기가 도는 동안", () => {
     const 중단 = await screen.findByRole("button", { name: /중단/ });
 
     fireEvent.click(within(왼쪽메뉴()).getByRole("button", { name: "대국" }));
-    fireEvent.click(within(폰메뉴()).getByRole("button", { name: "임시 하나" }));
+    폰메뉴로("임시 하나");
     expect(screen.queryByText("임시 하나 화면")).toBeNull();
     expect(screen.queryByRole("button", { name: "새 대국" })).toBeNull();
     expect(중단.isConnected).toBe(true);
@@ -213,18 +242,14 @@ describe("menuOf", () => {
     expect(GROUPS.map((g) => g.id)).toEqual(["play", "puzzle", "learn", "practice", "record"]);
     expect(menu).toEqual([
       {
-        heading: "배우기",
+        id: "learn",
+        label: "배우기",
         items: [
           { id: "기물", label: "기물" },
           { id: "규칙", label: "규칙" },
         ],
       },
-      { heading: null, items: [{ id: "기보", label: "기보" }] },
+      { id: "record", label: "기록", items: [{ id: "기보", label: "기보" }] },
     ]);
-  });
-
-  it("항목이 하나뿐인 묶음은 이름 없이, 둘 이상이면 이름과 함께 선다", () => {
-    const menu = menuOf([화면("대국", "play"), 화면("기물", "learn"), 화면("규칙", "learn")]);
-    expect(menu.map((g) => g.heading)).toEqual([null, "배우기"]);
   });
 });

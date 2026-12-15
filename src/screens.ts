@@ -102,11 +102,12 @@ export const SCREENS: readonly Screen[] = list;
 export type ScreenId = (typeof list)[number]["id"];
 
 /**
- * 메뉴에 그릴 모양. heading 이 null 이면 묶음 이름 없이 항목만 선다 - 항목이 하나뿐인
- * 묶음에 이름을 달면 "대국 / 대국" 처럼 같은 말이 두 번 선다.
+ * 메뉴에 그릴 모양. 메뉴에는 묶음 이름(label)만 서고, 누르면 그 안의 항목이 펼쳐진다.
+ * 항목이 하나뿐인 묶음은 펼치지 않고 바로 그 화면으로 간다.
  */
 export interface MenuGroup {
-  heading: string | null;
+  id: GroupId;
+  label: string;
   items: { id: ScreenId; label: string }[];
 }
 
@@ -116,6 +117,6 @@ export function menuOf(screens: readonly Screen[]): MenuGroup[] {
       .filter((s) => s.group === g.id)
       .map((s) => ({ id: s.id as ScreenId, label: s.label }));
     if (items.length === 0) return [];
-    return [{ heading: items.length > 1 ? g.label : null, items }];
+    return [{ id: g.id, label: g.label, items }];
   });
 }

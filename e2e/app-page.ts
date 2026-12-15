@@ -170,20 +170,25 @@ export class AppPage {
   /**
    * ☰ 메뉴에서 메뉴 목록(src/screens.ts)의 화면을 연다. 엔진을 기다리지 않는다 - 헤더와
    * 메뉴는 엔진이 뜨기 전에도 서고, 목록의 화면은 엔진 없이 열린다.
+   *
+   * 메뉴 칸은 묶음(문제 · 배우기 …)을 눌러야 항목이 펼쳐지고, 한 번에 한 묶음만 펼친다. 항목이
+   * 보일 때까지 묶음을 차례로 펼친다 - 어느 항목이 어느 묶음인지 여기에 따로 적지 않으려고.
    */
   async openScreen(name: string) {
     await this.page.getByRole("button", { name: "메뉴 열기" }).click();
-    await this.page
-      .getByRole("dialog", { name: "메뉴" })
-      .getByRole("navigation", { name: "모드" })
-      .getByRole("button", { name, exact: true })
-      .click();
+    const menu = this.page.getByRole("dialog", { name: "메뉴" });
+    const item = menu.getByRole("navigation", { name: "모드" }).getByRole("button", { name, exact: true });
+    const groups = menu.getByRole("navigation", { name: "모드" }).locator("[aria-expanded]");
+    const count = await groups.count();
+    for (let i = 0; i < count && !(await item.isVisible()); i++) {
+      if ((await groups.nth(i).getAttribute("aria-expanded")) === "false") await groups.nth(i).click();
+    }
+    await item.click();
   }
 
   /** ☰ 메뉴에서 기보 탭으로 간다. 폰에서는 화면 목록이 ☰ 메뉴 안에 있다. */
   async openGamesTab() {
-    await this.page.getByRole("button", { name: "메뉴 열기" }).click();
-    await this.page.getByRole("navigation", { name: "모드" }).getByRole("button", { name: "기보" }).click();
+    await this.openScreen("기보");
   }
 
   /** 연 판에서 목록으로 돌아간다. */
