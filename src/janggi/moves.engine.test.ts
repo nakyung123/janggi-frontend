@@ -49,10 +49,20 @@ const PALACE: Record<Side, Square[]> = {
 };
 const TYPES = ["r", "c", "n", "b", "a", "p"];
 
-/** 정해진 씨앗의 난수. */
+/**
+ * 정해진 씨앗의 난수(mulberry32, 주기 2^32).
+ *
+ * 곱셈은 Math.imul 로 32비트 정수 안에서만 한다. 예전의 `s * 1103515245` 는 2^53 을 넘어 아랫자리가
+ * 버려졌고, 그래서 수열이 짧게 되풀이되어 씨앗 7 에서 국면 600개 가운데 517개만 서로 달랐다.
+ */
 function randomOf(seed: number) {
-  let s = seed;
-  const rand = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let a = seed >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   return { rand, pick: <T,>(list: T[]): T => list[Math.floor(rand() * list.length)] };
 }
 
