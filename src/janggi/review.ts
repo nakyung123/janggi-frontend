@@ -434,13 +434,78 @@ function advance(board: Board, move: string): Board {
   return next;
 }
 
-/** 한 국면을 엔진에게 물어 얻은 것. 1차와 2차가 같은 모양으로 담는다. */
-interface Look {
+/**
+ * 한 국면을 엔진에게 물어 얻은 것. 1차와 2차가 같은 모양으로 담는다. 코치 대국도 이 모양으로 담는다.
+ * (내 실수 문제의 `mistakes.ts` `Look` 과는 다른 것이다.)
+ */
+export interface ReviewLook {
   score: number;
   best: string | null;
   pv: string[];
   /** 2차에서 고른 깊이로 본 국면인지 */
   deep: boolean;
+}
+
+/**
+ * 엔진의 답 한 덩어리를 ReviewLook 으로 읽는다.
+ *
+ * @param fallbackScore 대국이 끝난 국면에는 둘 수가 없어 줄이 비어 있다. 그때 쓸 앞 국면의 점수.
+ */
+export function readLook(snap: AnalysisSnapshot, fallbackScore: number, deep: boolean): ReviewLook {
+  const line = snap.lines[0];
+  return {
+    score: line ? clampScore(line.score, line.mate) : fallbackScore,
+    best: snap.bestmove ?? line?.pv[0] ?? null,
+    pv: line?.pv ?? [],
+    deep,
+  };
+}
+
+/**
+ * m 번째 수(0부터)의 설명을 짓는다. 양 끝 국면을 이미 본 뒤에 부른다. 복기와 코치 대국이 같이 쓴다.
+ *
+ * 최선수가 장군인지는 판만 봐서는 알 수 없다. 규칙 판정은 전부 엔진 몫이라 그 수를 둔
+ * 국면을 따로 한 번 물어본다(실제로 둔 수와 같으면 물을 것도 없다).
+ *
+ * @param a.after 둔 뒤 국면을 본 것. null 이면 두기 전 점수를 그대로 쓴다(복기의 마지막 수와 같다).
+ */
+export async function reviewAt(
+  engine: ReviewEngine,
+  a: { startFen: string; moves: string[]; m: number; before: ReviewLook; after: ReviewLook | null }
+): Promise<ReviewedMove> {
+  const { startFen, moves, m, before, after } = a;
+  const played = moves[m];
+  const best = before.best;
+
+  let bestGivesCheck = false;
+  if (best && best !== played) {
+    try {
+      const probe = await engine.probe({ startFen, moves: [...moves.slice(0, m), best] });
+      bestGivesCheck = probe.checkers.length > 0;
+    } catch {
+      bestGivesCheck = false;
+    }
+  }
+
+  let board = parseFen(startFen).board;
+  for (let i = 0; i < m; i++) board = advance(board, moves[i]);
+  const startsWithCho = startFen.split(/\s+/)[1] !== "b";
+
+  return {
+    ...reviewMove({
+      index: m + 1,
+      mover: ((m % 2 === 0) === startsWithCho ? "cho" : "han") as Side,
+      before: board,
+      after: advance(board, played),
+      played,
+      best,
+      replyPv: after?.pv ?? [],
+      scoreBefore: before.score,
+      scoreAfter: after?.score ?? before.score,
+      bestGivesCheck,
+    }),
+    deep: before.deep && (after?.deep ?? false),
+  };
 }
 
 /**
@@ -485,61 +550,17 @@ export async function runReview(opts: RunReviewOptions): Promise<ReviewedMove[]>
   const { engine, startFen, moves, plan, onProgress, onPartial, shouldStop } = opts;
 
   const positions = moves.length + 1;
-  const looks: Look[] = [];
-  const startsWithCho = startFen.split(/\s+/)[1] !== "b";
+  const looks: ReviewLook[] = [];
 
-  // 판은 앞에서부터 한 수씩 둬 가며 만든다. m 번째 수를 두기 직전의 판이 boards[m] 이다.
-  const boards: Board[] = [parseFen(startFen).board];
-  for (const move of moves) boards.push(advance(boards[boards.length - 1], move));
-
-  const look = async (i: number, nodes: number, deep: boolean): Promise<Look> => {
+  const look = async (i: number, nodes: number, deep: boolean): Promise<ReviewLook> => {
     const snap = await engine.analyzeOnce({ startFen, moves: moves.slice(0, i) }, { nodes });
-    const line = snap.lines[0];
-    return {
-      // 대국이 끝난 국면에는 둘 수가 없어 줄이 비어 있다. 앞 점수를 이어 쓴다.
-      score: line ? clampScore(line.score, line.mate) : (looks[i - 1]?.score ?? 0),
-      best: snap.bestmove ?? line?.pv[0] ?? null,
-      pv: line?.pv ?? [],
-      deep,
-    };
+    // 대국이 끝난 국면에는 둘 수가 없어 줄이 비어 있다. 앞 점수를 이어 쓴다.
+    return readLook(snap, looks[i - 1]?.score ?? 0, deep);
   };
 
-  /**
-   * m 번째 수의 설명을 짓는다. 양 끝 국면을 이미 본 뒤에만 부른다.
-   *
-   * 최선수가 장군인지는 판만 봐서는 알 수 없다. 규칙 판정은 전부 엔진 몫이라 그 수를 둔
-   * 국면을 따로 한 번 물어본다(실제로 둔 수와 같으면 물을 것도 없다).
-   */
-  const build = async (m: number): Promise<ReviewedMove> => {
-    const played = moves[m];
-    const best = looks[m].best;
-
-    let bestGivesCheck = false;
-    if (best && best !== played) {
-      try {
-        const probe = await engine.probe({ startFen, moves: [...moves.slice(0, m), best] });
-        bestGivesCheck = probe.checkers.length > 0;
-      } catch {
-        bestGivesCheck = false;
-      }
-    }
-
-    return {
-      ...reviewMove({
-        index: m + 1,
-        mover: ((m % 2 === 0) === startsWithCho ? "cho" : "han") as Side,
-        before: boards[m],
-        after: boards[m + 1],
-        played,
-        best,
-        replyPv: looks[m + 1]?.pv ?? [],
-        scoreBefore: looks[m].score,
-        scoreAfter: looks[m + 1]?.score ?? looks[m].score,
-        bestGivesCheck,
-      }),
-      deep: looks[m].deep && (looks[m + 1]?.deep ?? false),
-    };
-  };
+  /** m 번째 수의 설명을 짓는다. 양 끝 국면을 이미 본 뒤에만 부른다. */
+  const build = (m: number): Promise<ReviewedMove> =>
+    reviewAt(engine, { startFen, moves, m, before: looks[m], after: looks[m + 1] ?? null });
 
   const reviewed: ReviewedMove[] = [];
   let total = positions + plan.deepPositions;

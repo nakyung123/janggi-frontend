@@ -7,10 +7,11 @@
 import { describe, expect, it } from "vitest";
 import { START_FEN, parseFen } from "./board";
 import type { Board } from "./board";
-import type { ReviewInput, ReviewedMove } from "./review";
+import type { AnalysisSnapshot, PositionProbe, PositionRef, SearchLimits } from "../engine/types";
+import type { ReviewEngine, ReviewInput, ReviewLook, ReviewedMove } from "./review";
 import {
   accuracyOf, clampScore, gradeOf, pickDeepMoves, reviewMove, bestArrowOf, canPracticeFrom, winChance,
-  winPercent,
+  winPercent, readLook, reviewAt, runReview,
 } from "./review";
 
 const before: Board = parseFen(START_FEN).board;
@@ -259,6 +260,74 @@ describe("다시 볼 수 고르기", () => {
   it("고를 수 있는 것보다 적게 달라고 해도 탈이 없다", () => {
     expect(pickDeepMoves([0.5, 0.4], 0)).toEqual([]);
     expect(pickDeepMoves([], 5)).toEqual([]);
+  });
+});
+
+/*
+ * 한 수 짓기를 꺼내 쓰기
+ *
+ * 코치 대국이 복기와 같은 기준으로 등급을 매기려고 runReview 안의 한 수 짓기(reviewAt)와
+ * 줄 읽기(readLook)를 꺼냈다. 꺼낸 것이 runReview 가 매긴 것과 다르면 기준이 둘로 갈린다.
+ */
+describe("한 수 짓기", () => {
+  // 3수 판. 국면마다 점수와 최선수를 정해 둔다. 최선수는 둔 수와 다르게 두어 장군 확인(probe)까지 지나게 한다.
+  const moves = ["a4a5", "a7a6", "c4c5"];
+  const 점수 = [0.3, -1.2, 4.5, -6];
+  const 최선 = ["e4e5", "c7c6", "g4g5", "i7i6"];
+  const 가짜엔진: ReviewEngine = {
+    async analyzeOnce(ref: PositionRef, _limits: SearchLimits): Promise<AnalysisSnapshot> {
+      const i = ref.moves.length;
+      return {
+        lines: [{ multipv: 1, depth: 1, seldepth: 1, score: 점수[i], mate: null, pv: [최선[i], "e7e6"] }],
+        depth: 1, nodes: 1, nps: 1, timeMs: 1, hashfull: 0, bestmove: 최선[i], running: false,
+      };
+    },
+    async probe(ref: PositionRef): Promise<PositionProbe> {
+      // 2수째(한)의 최선수만 장군이라고 답한다 - 설명의 bestDoes 까지 견주려고.
+      const checks = ref.moves.length === 2 && ref.moves[1] === 최선[1];
+      return { fen: "", checkers: checks ? ["e2"] : [], legal: [] };
+    },
+  };
+
+  it("reviewAt 은 runReview 가 그 수에 매긴 것과 같다", async () => {
+    const 복기 = await runReview({
+      engine: 가짜엔진,
+      startFen: START_FEN,
+      moves,
+      plan: { single: true, scanNodes: 1, deepNodes: 1, deepMoves: 0, deepPositions: 0, nodes: 1 },
+      onProgress: () => {},
+      shouldStop: () => false,
+    });
+    expect(복기).toHaveLength(3);
+
+    const looks: ReviewLook[] = [];
+    for (let i = 0; i <= moves.length; i++) {
+      const snap = await 가짜엔진.analyzeOnce({ startFen: START_FEN, moves: moves.slice(0, i) }, { nodes: 1 });
+      looks.push(readLook(snap, looks[i - 1]?.score ?? 0, true));
+    }
+    for (let m = 0; m < moves.length; m++) {
+      const r = await reviewAt(가짜엔진, {
+        startFen: START_FEN, moves, m, before: looks[m], after: looks[m + 1],
+      });
+      expect(r).toEqual(복기[m]);
+    }
+    // 세 수가 같은 등급이면 견줄 것이 적다. 등급이 갈리는지와 장군 설명이 들어갔는지 본다.
+    expect(new Set(복기.map((r) => r.grade)).size).toBeGreaterThan(1);
+    expect(복기[1].note.bestDoes).toContain("장군");
+  });
+
+  it("끝난 국면(줄이 빈 답)은 앞 점수를 이어 쓴다", () => {
+    const 빈답: AnalysisSnapshot = {
+      lines: [], depth: 0, nodes: 0, nps: 0, timeMs: 0, hashfull: 0, bestmove: null, running: false,
+    };
+    expect(readLook(빈답, 3.5, false)).toEqual({ score: 3.5, best: null, pv: [], deep: false });
+  });
+
+  it("둔 뒤 국면을 아직 못 봤으면(after 가 null) 두기 전 점수로 본다", async () => {
+    const before: ReviewLook = { score: 1, best: "c4c5", pv: [], deep: false };
+    const r = await reviewAt(가짜엔진, { startFen: START_FEN, moves, m: 0, before, after: null });
+    expect(r.scoreAfter).toBe(1);
+    expect(r.deep).toBe(false);
   });
 });
 
