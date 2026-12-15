@@ -11,4 +11,11 @@
 @import "./play.css";
 @import "./review.css";
 @import "./games.css";
+@import "./learn.css";
+@import "./mate.css";
+@import "./solo.css";
+@import "./mistakes.css";
+@import "./record.css";
+@import "./analysis.css";
+@import "./endgame.css";
 @import "./dialogs.css";

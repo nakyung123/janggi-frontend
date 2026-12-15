@@ -34,7 +34,10 @@ export interface BoardProps {
   /** 지금 고른 기물이 갈 수 있는 곳 */
   targets: Square[];
   lastMove: { from: Square; to: Square } | null;
-  /** 복기한 판에서 고른 수 대신 뒀어야 할 수. 파란 화살표. */
+  /**
+   * AI 가 고른 수. 파란 화살표. 복기한 판에서는 고른 수 대신 뒀어야 할 수, 대국 중에는 힌트다.
+   * 둘 다 "AI 라면 이렇게 둔다" 라서 같은 모양으로 그린다.
+   */
   bestMove: { from: Square; to: Square } | null;
   /** 장군을 맞은 궁의 자리 */
   checkedKing?: Square | null;
@@ -61,7 +64,17 @@ export interface BoardProps {
   flyMove?: { from: Square; to: Square; captured?: PieceChar; key: number } | null;
   /** 장군·멍군·빅장. 판 가운데에 잠깐 떴다 사라진다(CheckCallout). key 가 바뀔 때마다 한 번. */
   callout?: { text: string; key: number } | null;
+  /**
+   * 복기한 판에서 지금 보는 수의 등급 표. 그 수로 기물이 도착한 자리 옆에 붙는다. 아쉬운 수와 큰
+   * 실수만 붙인다 - 잘 둔 수까지 붙이면 표가 늘 떠 있어 정작 실수가 눈에 띄지 않는다.
+   */
+  gradeBadge?: { square: Square; text: string; tone: "inaccuracy" | "blunder" } | null;
 }
+
+/** 등급 표의 치수(판 단위). 글자는 판 그림의 일부라 판과 함께 늘고 준다(DESIGN.md 의 장군 외침과 같다). */
+const BADGE_H = 34;
+const BADGE_CHAR = 21;
+const BADGE_PAD = 12;
 
 export function Board(props: BoardProps) {
   const {
@@ -78,6 +91,7 @@ export function Board(props: BoardProps) {
     canPick,
     flyMove,
     callout,
+    gradeBadge,
   } = props;
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -548,6 +562,35 @@ export function Board(props: BoardProps) {
           />
         );
       })}
+
+      {/*
+        등급 표. 기물 오른쪽 위에 걸치고, 판 끝에 닿으면 판 안으로 당긴다. 맨 윗줄이면 아래에 붙인다.
+        key 가 바뀌면(다른 수로 옮기면) 다시 튀어나온다.
+      */}
+      {gradeBadge &&
+        (() => {
+          const p = posOf(gradeBadge.square);
+          const w = gradeBadge.text.length * BADGE_CHAR + BADGE_PAD * 2;
+          const x = Math.min(Math.max(p.x + CELL * 0.45, w / 2 + 4), WIDTH - w / 2 - 4);
+          const above = p.y - CELL * 0.5;
+          const y = above - BADGE_H / 2 < 4 ? p.y + CELL * 0.5 : above;
+          return (
+            <g
+              key={gradeBadge.square + gradeBadge.text}
+              className={"grade-badge " + gradeBadge.tone}
+              data-square={gradeBadge.square}
+              transform={`translate(${x} ${y})`}
+              aria-hidden="true"
+            >
+              <g className="grade-badge-body">
+                <rect x={-w / 2} y={-BADGE_H / 2} width={w} height={BADGE_H} rx={BADGE_H / 2} />
+                <text textAnchor="middle" dominantBaseline="central" y={1}>
+                  {gradeBadge.text}
+                </text>
+              </g>
+            </g>
+          );
+        })()}
 
       {/* 끌고 있는 기물은 맨 위에 다시 그린다. 들 수 없는 기물은 끌리지 않는다. */}
       {drag && !drag.held && (

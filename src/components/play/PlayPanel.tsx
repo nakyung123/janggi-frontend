@@ -22,7 +22,7 @@ import { Dropdown } from "../common/Dropdown";
  * 설명(desc)은 드롭다운 목록에서 이름 아래 한 줄로 보인다. 무엇이 다른지만 적는다.
  * 양쪽이 한수쉼을 이어 두면 판이 끝나는 것은 셋이 같다(점수제면 점수로, 전통은 비김).
  */
-const VARIANT_OPTIONS: { id: Variant; label: string; desc: string }[] = [
+export const VARIANT_OPTIONS: { id: Variant; label: string; desc: string }[] = [
   { id: "janggi", label: "표준", desc: "빅장은 점수로 · 200수 뒤 점수로" },
   { id: "janggimodern", label: "현대(카카오)", desc: "빅장 없음 · 같은 수 세 번째부터 금지 · 200수 뒤 점수로" },
   { id: "janggitraditional", label: "전통", desc: "빅장은 무승부 · 점수제 없음" },
@@ -31,8 +31,10 @@ const VARIANT_OPTIONS: { id: Variant; label: string; desc: string }[] = [
 interface Props {
   mySide: Side;
   levelId: string;
-  /** 대국이 이미 시작됐는지 (수를 한 번이라도 뒀는지) */
+  /** 대국이 이미 시작됐는지 (판에 수가 하나라도 놓였는지. 엔진의 수도 센다) */
   started: boolean;
+  /** 내가 이 판에 한 수라도 뒀는지. 쪽·급수는 이때부터 잠긴다(App 의 moved 주석). */
+  moved: boolean;
   /**
    * 이 판이 끝났는지. 끝난 판은 새 대국을 눌러야 설정이 풀린다.
    * 지금 보고 있는 국면이 아니라 판 전체로 본다(App 의 ended 주석).
@@ -44,6 +46,8 @@ interface Props {
   onVariant: (v: Variant) => void;
   /** 엔진이 지금 생각하고 있는지 */
   thinking: boolean;
+  /** 힌트 한 줄("AI의 수 43병53" 등). 엔진이 생각하는 동안에는 그 말이 먼저 선다. */
+  hintNote: string | null;
   onMySide: (side: Side) => void;
   onLevel: (id: string) => void;
   /** 이 판을 시작한 상차림. 시작 국면이 넷 중 어느 것도 아니면 null. */
@@ -55,7 +59,7 @@ interface Props {
 
 export function PlayPanel(props: Props) {
   const {
-    mySide, levelId, started, ended, thinking,
+    mySide, levelId, started, moved, ended, thinking, hintNote,
     clockId, onClock, variant, onVariant,
     onMySide, onLevel, setups, onSetup, onNewGame, onResign,
   } = props;
@@ -65,18 +69,29 @@ export function PlayPanel(props: Props) {
   const variantLabel = useId();
 
   /*
-   * 잠금은 두 겹이다.
+   * 잠금은 세 겹이다.
    *
-   * 규칙·상차림은 첫 수를 두면 잠긴다. 두던 중에 승부 조건이 바뀌면 안 된다.
-   * 나머지(쪽·급수·시계)는 두는 동안에는 풀어 두고, 판이 끝나면 잠근다. 끝난 판에서
-   * 시계를 바꾸면 양쪽 시계가 새로 차 시간패가 지워지고, 쪽을 바꾸면 기권한 쪽이
-   * 뒤바뀐다. 끝난 판은 새 대국으로만 넘어간다.
+   * 규칙·상차림은 판에 첫 수가 놓이면 잠긴다. 두던 중에 승부 조건이 바뀌면 안 된다.
+   * 쪽·급수는 내가 첫 수를 두면 잠긴다. 전적은 판이 끝난 순간의 급수·쪽으로 세므로, 두는
+   * 중에 바꾸면 다른 급수와 둔 판이 그 급수의 전적에 든다. 한을 잡으면 엔진이 먼저 두므로
+   * '판의 첫 수' 가 아니라 '내 첫 수' 다.
+   * 시계는 두는 동안에는 풀어 두고, 판이 끝나면 잠근다. 끝난 판에서 시계를 바꾸면 양쪽
+   * 시계가 새로 차 시간패가 지워진다. 끝난 판은 새 대국으로만 넘어간다.
    */
+  const sideLocked = ended || moved;
   return (
     <div className="panel play">
       <div className="panel-title">
         대국
-        {thinking && <span className="panel-meta">상대가 생각 중…</span>}
+        {/*
+          높이가 정해진 줄이라 말이 뜨고 져도 아래 칸이 움직이지 않는다. 힌트는 내 차례에만
+          찾으니 '상대가 생각 중' 과 겹치지 않는다.
+        */}
+        {thinking ? (
+          <span className="panel-meta">상대가 생각 중…</span>
+        ) : (
+          hintNote && <span className="panel-meta">{hintNote}</span>
+        )}
       </div>
 
       <div className="row">
@@ -93,7 +108,7 @@ export function PlayPanel(props: Props) {
               type="button"
               className={(mySide === id ? "active " : "") + id}
               aria-pressed={mySide === id}
-              disabled={ended}
+              disabled={sideLocked}
               onClick={() => onMySide(id)}
             >
               {label}
@@ -109,7 +124,7 @@ export function PlayPanel(props: Props) {
         <Dropdown
           value={level.id}
           labelledBy={levelLabel}
-          disabled={ended}
+          disabled={sideLocked}
           onChange={onLevel}
           options={LEVELS.map((l) => {
             const wait = levelWaitLabel(l);
@@ -161,7 +176,7 @@ export function PlayPanel(props: Props) {
         열여섯 자 남짓).
       */}
       <p className="muted small field-note">
-        {ended ? "새 대국을 누르면 설정이 풀립니다." : "규칙·상차림은 시작하면 잠깁니다."}
+        {sideLocked ? "잠긴 칸은 새 대국에서 풀립니다." : "시계 말고는 첫 수에 잠깁니다."}
       </p>
 
       {/*

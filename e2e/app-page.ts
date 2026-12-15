@@ -67,8 +67,23 @@ export class AppPage {
    * 가로챈다" 로 보고 기다리기만 한다. 우회해 누르는 것(force)이 아니라 사람과 같은 자리를 누른다.
    */
   async tap(name: string) {
-    const box = await this.cell(name).boundingBox();
-    expect(box, `교차점 "${name}" 이 화면에 있다`).not.toBeNull();
+    await this.press(this.cell(name), `교차점 "${name}"`);
+  }
+
+  /**
+   * 기보 좌표("73")만으로 교차점을 누른다. 기물이 있든 없든 - 칸 이름이 좌표로 시작한다.
+   * 힌트처럼 기보 표기("AI의 수 73졸63")만 아는 수를 둘 때 쓴다.
+   */
+  async tapAt(coord: string) {
+    const cell = this.page
+      .getByRole("grid", { name: "장기판" })
+      .getByRole("gridcell", { name: new RegExp(`^${coord}( |$)`) });
+    await this.press(cell, `좌표 ${coord} 의 교차점`);
+  }
+
+  private async press(cell: Locator, what: string) {
+    const box = await cell.boundingBox();
+    expect(box, `${what} 이 화면에 있다`).not.toBeNull();
     await this.page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   }
 
@@ -85,6 +100,20 @@ export class AppPage {
   }
   get pass() {
     return this.page.getByRole("button", { name: "한수쉼" });
+  }
+  get hint() {
+    return this.page.getByRole("button", { name: "힌트", exact: true });
+  }
+  /** 대국 칸 제목 줄의 힌트 한 줄. "AI의 수 73졸63" 처럼 선다. */
+  get hintNote() {
+    return this.page.getByText(/^AI의 수 /);
+  }
+  /**
+   * 판의 파란 화살표(AI 의 수). 판 그림의 일부라 역할·이름이 없다 - 화면 낭독기 대응은 하지
+   * 않기로 했다(사용자 결정). 그리는 데 쓰는 클래스로 찾는다. 수는 위 한 줄로 확인한다.
+   */
+  get aiArrow() {
+    return this.page.locator("svg.board line.best-arrow");
   }
   get resign() {
     return this.page.getByRole("button", { name: "기권", exact: true });
@@ -138,10 +167,28 @@ export class AppPage {
     return this.page.getByRole("banner").getByRole("button", { name: "로그아웃" });
   }
 
-  /** ☰ 메뉴에서 기보 탭으로 간다. 폰에서는 모드 탭이 메뉴 안에 있다. */
-  async openGamesTab() {
+  /**
+   * ☰ 메뉴에서 메뉴 목록(src/screens.ts)의 화면을 연다. 엔진을 기다리지 않는다 - 헤더와
+   * 메뉴는 엔진이 뜨기 전에도 서고, 목록의 화면은 엔진 없이 열린다.
+   *
+   * 메뉴 칸은 묶음(문제 · 배우기 …)을 눌러야 항목이 펼쳐지고, 한 번에 한 묶음만 펼친다. 항목이
+   * 보일 때까지 묶음을 차례로 펼친다 - 어느 항목이 어느 묶음인지 여기에 따로 적지 않으려고.
+   */
+  async openScreen(name: string) {
     await this.page.getByRole("button", { name: "메뉴 열기" }).click();
-    await this.page.getByRole("navigation", { name: "모드" }).getByRole("button", { name: "기보" }).click();
+    const menu = this.page.getByRole("dialog", { name: "메뉴" });
+    const item = menu.getByRole("navigation", { name: "모드" }).getByRole("button", { name, exact: true });
+    const groups = menu.getByRole("navigation", { name: "모드" }).locator("[aria-expanded]");
+    const count = await groups.count();
+    for (let i = 0; i < count && !(await item.isVisible()); i++) {
+      if ((await groups.nth(i).getAttribute("aria-expanded")) === "false") await groups.nth(i).click();
+    }
+    await item.click();
+  }
+
+  /** ☰ 메뉴에서 기보 탭으로 간다. 폰에서는 화면 목록이 ☰ 메뉴 안에 있다. */
+  async openGamesTab() {
+    await this.openScreen("기보");
   }
 
   /** 연 판에서 목록으로 돌아간다. */

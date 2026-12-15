@@ -1,0 +1,307 @@
+/* 외통 문제 화면(components/mate/). 짜임은 배우기 화면(learn.css)의 판 화면(판 | 오른쪽 칸)을
+   그대로 쓴다. 여기서는 번호 길과 알림 줄만 정한다.
+   색·글자·간격은 base.css 의 토큰만 쓴다. */
+
+/* --- 목록(혼자 장기 · 내 실수 문제가 쓴다) ----------------------------------------------------------------- */
+
+/* 묶음 제목(20/600) 옆에 "21문제 · 3개 풂". 좁으면 아래로 떨어진다. */
+.mate-group-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-bottom: 8px;
+}
+
+.mate-group-head .learn-section-title {
+  margin-bottom: 0;
+}
+
+/*
+ * 문제 줄. 메뉴 항목처럼 테두리 없는 48 줄이다. 줄의 안쪽 여백(12)만큼 바깥으로 내밀어 글자의 왼쪽
+ * 끝을 카드의 다른 글자에 맞춘다.
+ *
+ * 줄은 폭이 되는 만큼 여러 칸으로 흐른다(칸 최소 140: 320 폰은 목록 폭 286 이라 두 칸, 넓은 화면
+ * 네 칸). 한 칸에 하나씩 세우면 "1번" 만 있는 줄이 21개 서서 폰 쪽이 2,400 을 넘었고 넓은 화면은
+ * 오른쪽이 비었다.
+ */
+.mate-list {
+  list-style: none;
+  margin: 0 -12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+.mate-item {
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 400;
+}
+
+.mate-item b {
+  font-weight: 600;
+}
+
+/*
+ * 푼 문제는 번호 바로 뒤에 체크 + "풂"(먹 600). 칸 오른쪽 끝에 두면 옆 칸의 번호 바로 앞에 서서
+ * 옆 문제의 표시로 읽혔다.
+ */
+.mate-solved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+/* --- 번호 길 --------------------------------------------------------------- */
+
+/* 길이 남는 높이를 받고, 탭과 버튼은 늘 보인다. 칸은 구르지 않고 길만 구른다. */
+.mate-road {
+  display: flex;
+  flex-direction: column;
+}
+
+.mate-count {
+  margin-top: 16px;
+  color: var(--muted);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mate-count b {
+  color: var(--ink);
+}
+
+.mate-bar {
+  height: 8px;
+  margin: 8px 0 12px;
+  border-radius: 9999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.mate-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.mate-path {
+  height: 320px;
+  margin-bottom: 16px;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.mate-track {
+  position: relative;
+}
+
+.mate-path ol {
+  list-style: none;
+}
+
+.mate-path svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mate-path polyline {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 4;
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.mate-path li {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+/* 칸 하나. 큰 버튼과 같은 두께(4)를 가져 누르면 내려앉는다. */
+.mate-step {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 9999px;
+  font-weight: 600;
+  box-shadow: 0 4px 0 var(--line-strong);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+
+.mate-step:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--line-strong);
+}
+
+.mate-step.solved {
+  background: var(--panel-2);
+}
+
+.mate-step.active {
+  width: 64px;
+  height: 64px;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--fs-title);
+  box-shadow: 0 4px 0 var(--ink-deep);
+}
+
+@media (hover: hover) {
+  .mate-step.active:hover:not(:disabled) {
+    background: var(--ink-hover);
+    border-color: var(--ink-hover);
+  }
+}
+
+/*
+ * 푼 칸의 도장. 껍데기에 물든 색을 쓰지 않는다는 규칙의 예외다 - 도장은 원래 붉은 인주로 찍는다.
+ */
+.mate-stamp {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+  background: var(--han);
+  color: var(--on-ink);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1;
+  transform: rotate(8deg);
+}
+
+.mate-stamp.fresh {
+  animation: mate-stamp 0.32s 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+@keyframes mate-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2) rotate(-12deg);
+  }
+}
+
+@media (min-width: 901px) {
+  .mate-road {
+    height: 100%;
+  }
+
+  .mate-path {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mate-stamp.fresh {
+    animation: none;
+  }
+
+  .mate-bar i {
+    transition: none;
+  }
+}
+
+/* --- 풀기 ----------------------------------------------------------------- */
+
+.mate-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 알림 줄은 두 줄 높이를 잡아 둔다. 글이 바뀌어 줄 수가 달라져도 아래 단추가 움직이지 않는다. */
+.mate-note {
+  min-height: calc(2em * 1.4);
+}
+
+/* 처음부터 · 정답 보기를 반씩. 판 조작 아랫줄과 같은 모양이다(panels.css 의 .board-actions). */
+.mate-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mate-actions button {
+  flex: 1 1 0;
+  padding: 0 8px;
+}
+
+.mate-next {
+  width: 100%;
+}
+
+/* --- 시간 도전(TimedScreen) ------------------------------------------------- */
+
+/*
+ * 판 바로 위 상태 줄: 남은 시간(24/700) ········ 푼 문제 · 놓침. 남은 시간이 이 화면에서 가장 큰 글이라
+ * 제목을 두지 않는다. 320 폰(폭 288)에 한 줄로 든다. 더 좁으면 줄이 접힌다.
+ */
+.timed-status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.timed-clock {
+  margin-right: auto;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 마지막 10초. 대국 시계의 급한 시간과 같은 색이다. */
+.timed-clock.low {
+  color: var(--han);
+}
+
+/* 시작 전·끝 카드: 규칙(또는 결과) · 최고 기록 · 채운 버튼 하나. */
+.timed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timed-card .learn-list {
+  margin-top: 0;
+}
+
+/* 푼 개수(24/700) + "풀었습니다". 끝 화면에서 가장 먼저 읽히는 숫자다. */
+.timed-score b {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timed-new {
+  font-weight: 600;
+}
+
+.timed-go {
+  width: 100%;
+  margin-top: 12px;
+}
