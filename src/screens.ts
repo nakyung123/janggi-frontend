@@ -8,13 +8,14 @@
 // 엔진·두던 판·복기를 쥔 App 이 직접 그리므로 Component 가 없다.
 //
 // 컴포넌트는 App 이 쥔 기보 목록과 로그인·서버 상태를 props(ScreenProps)로 받는다. 쓰지 않는
-// 화면은 받지 않는 것처럼 두면 된다(배우기 화면). 분석판·끝내기·국면 연습은 App 이 쥔 그 상태도 받는다(PageProps).
+// 화면은 받지 않는 것처럼 두면 된다(배우기 화면). 분석판·끝내기·국면 연습·코치 대국은 App 이 쥔 그 상태도 받는다(PageProps).
 //
 // 만든 화면만 넣는다. 빈 화면이나 "준비 중" 을 띄우지 않는다. 항목이 없는 묶음은 메뉴에
 // 뜨지 않는다.
 
 import type { ComponentType } from "react";
 import { AnalysisScreen } from "./components/analysis/AnalysisScreen";
+import { CoachScreen } from "./components/coach/CoachScreen";
 import { EndgameScreen, PositionsScreen } from "./components/endgame/EndgameScreen";
 import { CoordsScreen } from "./components/learn/CoordsScreen";
 import { OpeningsScreen } from "./components/learn/OpeningsScreen";
@@ -29,6 +30,7 @@ import { MistakesScreen } from "./components/mistakes/MistakesScreen";
 import { StatsScreen } from "./components/record/StatsScreen";
 import { SoloScreen } from "./components/solo/SoloScreen";
 import type { AnalysisBoard } from "./hooks/useAnalysisBoard";
+import type { CoachBoard } from "./hooks/useCoach";
 import type { EndgameBoard } from "./hooks/useEndgame";
 import type { Mistakes } from "./hooks/useMistakes";
 import type { ServerGames } from "./hooks/useServerGames";
@@ -58,8 +60,8 @@ export interface ScreenProps {
 }
 
 /**
- * App 이 메뉴 화면에 넘기는 것 전부. ScreenProps 에 엔진을 쓰는 화면(분석판·끝내기·내 실수 문제)의 상태를
- * 더한 것이다 - 엔진은 App 하나가 돌리므로 App 이 훅(useAnalysisBoard, useEndgame, useMistakes)을 쥐고
+ * App 이 메뉴 화면에 넘기는 것 전부. ScreenProps 에 엔진을 쓰는 화면(분석판·끝내기·내 실수 문제·코치 대국)의 상태를
+ * 더한 것이다 - 엔진은 App 하나가 돌리므로 App 이 훅(useAnalysisBoard, useEndgame, useMistakes, useCoach)을 쥐고
  * 넘긴다. 그 화면들 말고는 쓰지 않는다.
  *
  * ScreenProps 에 바로 넣지 않은 까닭: ScreenProps 를 통째로 받는 화면(내 전적)의 시험이 그 모양으로
@@ -71,6 +73,8 @@ export interface PageProps extends ScreenProps {
   endgame: EndgameBoard;
   /** 내 실수 문제의 상태. 둘 수 있는 수와 판정에 엔진을 써서 App 이 쥔다(분석판과 같은 까닭). */
   mistakes: Mistakes;
+  /** 코치 대국의 상태. 내 수를 재고 AI 가 두는 데 엔진을 써서 App 이 쥔다. */
+  coach: CoachBoard;
 }
 
 export type Screen =
@@ -93,6 +97,7 @@ const list = [
   { id: "analysis", group: "practice", label: "분석판", Component: AnalysisScreen },
   { id: "endgame", group: "practice", label: "끝내기", Component: EndgameScreen },
   { id: "positions", group: "practice", label: "국면 연습", Component: PositionsScreen },
+  { id: "coach", group: "practice", label: "코치 대국", Component: CoachScreen },
   { id: "games", group: "record", label: "기보" },
   { id: "stats", group: "record", label: "내 전적", Component: StatsScreen },
 ] as const satisfies readonly Screen[];

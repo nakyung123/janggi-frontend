@@ -186,6 +186,16 @@ export const REVIEW_DEPTHS: ReviewDepth[] = [
 export const REVIEW_SCAN_NODES = 100_000;
 
 /**
+ * 코치 대국이 내 수를 재는 탐색량. 두기 전 국면(미리 재기)과 둔 뒤 국면을 같은 값으로 잰다 -
+ * 등급은 두 점수의 차이로 매기므로 깊이가 다르면 그 차이가 손해로 읽힌다(runReview 주석과 같은 까닭).
+ *
+ * 복기의 1차 훑기(REVIEW_SCAN_NODES)와 같은 세기에서 시작한다. 둔 뒤 재기는 AI 가 두기 전에 끝나야
+ * 해서 기다림이 그대로 늘어난다. 폰에서 대국보다 3초 넘게 늘면 실패로 보기로 했으므로 3초에서 끊는다.
+ * 실력은 Skill 20 이다(App 의 엔진 설정, 힌트와 같은 까닭).
+ */
+export const COACH_LIMITS: SearchLimits = { nodes: REVIEW_SCAN_NODES, movetimeMs: 3_000 };
+
+/**
  * 스레드 하나가 1초에 뒤지는 국면 수.
  *
  * 쟀다(2026-10-01, 6코어 노트북). 스레드 1개 25만, 2개 49만, 4개 92만 - 거의 선형이다.

@@ -1659,3 +1659,49 @@ describe("끝내기", () => {
     expect(깬기록()).toEqual({ cleared: [둘째.id, "다른탭-국면", 첫국면().id] });
   });
 });
+
+describe("코치 대국", () => {
+  // 가짜 엔진은 하나뿐이라 시험이 실패해도 analyze 를 엿보던 것을 되돌린다.
+  afterEach(() => vi.restoreAllMocks());
+  const 메뉴 = (name: string) => fireEvent.click(screen.getAllByRole("button", { name })[0]);
+  /** 초 승률이 p 가 되는 점수(review.ts 의 winChance 를 거꾸로). */
+  const scoreFor = (p: number) => Math.log(p / (1 - p)) / 0.18;
+
+  it("큰 실수면 AI 가 두지 않고 멈추고, [그대로 두기]를 누르면 고른 급수로 둔다. 내 수는 실력 20 으로 잰다", async () => {
+    // 시작 국면은 초 60%, a4a5 를 둔 뒤는 35%(25%p, 큰 실수).
+    engine().onceScore = (ref) =>
+      ref.moves.length === 0 ? { score: scoreFor(0.6) } : ref.moves.join() === "a4a5" ? { score: scoreFor(0.35) } : null;
+    // AI 탐색을 시작할 때 엔진에 걸린 실력을 적는다.
+    const 탐색실력: number[] = [];
+    const analyze = engine().analyze.bind(engine());
+    vi.spyOn(engine(), "analyze").mockImplementation((ref, limits, onUpdate) => {
+      탐색실력.push(engine().getOptions().skill);
+      analyze(ref, limits, onUpdate);
+    });
+
+    await start();
+    메뉴("코치 대국");
+    fireEvent.click(screen.getByRole("combobox", { name: /상대 급수/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^18급/ }));
+    fireEvent.click(screen.getByRole("button", { name: "초로 두기" }));
+    await waitFor(() => expect(pickable().length).toBeGreaterThan(0));
+    await waitFor(() => expect(engine().onceCalls.length).toBe(1));
+
+    drag("a4", "a5");
+    await waitFor(() => expect(screen.getByRole("button", { name: "다시 두기" })).toBeTruthy(), { timeout: 3000 });
+    expect(screen.getByRole("button", { name: "그대로 두기" })).toBeTruthy();
+    expect(screen.getByText("큰 실수입니다.")).toBeTruthy();
+    await act(() => new Promise((r) => setTimeout(r, 800)));
+    expect(engine().answers).toHaveLength(0);
+    expect(탐색실력).toHaveLength(0);
+    expect(engine().onceCalls.length).toBeGreaterThanOrEqual(2);
+    expect(engine().onceCalls.every((c) => c.skill === 20)).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "그대로 두기" }));
+    await engineReply(1);
+    expect(탐색실력.length).toBeGreaterThan(0);
+    expect(탐색실력.every((s) => s === -20)).toBe(true);
+    // AI 가 두고 내 차례가 되면 다시 가장 센 실력이다.
+    await waitFor(() => expect(engine().getOptions().skill).toBe(20));
+  }, 15_000);
+});

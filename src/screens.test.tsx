@@ -252,4 +252,17 @@ describe("menuOf", () => {
       { id: "record", label: "기록", items: [{ id: "기보", label: "기보" }] },
     ]);
   });
+
+  it("코치 대국은 연습 묶음에 서고, 대국 묶음은 항목 하나 그대로다", () => {
+    // 사용자가 정한 자리(2026-12-15): 연습 묶음(분석판·끝내기·국면 연습 옆). 대국 묶음에 넣으면 바로 가던
+    // "대국" 이 펼치는 줄로 바뀐다.
+    const menu = menuOf(SCREENS);
+    expect(menu.find((g) => g.id === "practice")?.items.map((i) => i.label)).toEqual([
+      "분석판",
+      "끝내기",
+      "국면 연습",
+      "코치 대국",
+    ]);
+    expect(menu.find((g) => g.id === "play")?.items).toEqual([{ id: "play", label: "대국" }]);
+  });
 });

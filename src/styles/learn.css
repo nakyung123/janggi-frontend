@@ -423,3 +423,72 @@
     transition: none;
   }
 }
+
+/* --- 코치 대국(components/coach/) ------------------------------------------- */
+
+/*
+ * 판 화면 짜임과 판 아래 칸(상태 줄·단추 줄)은 끝내기 것(endgame.css)을 그대로 쓴다. 여기서는 판 옆 칸
+ * (CoachPanel)과 시작 카드만 정한다. 한 수의 설명은 복기 카드의 클래스(review.css)를 쓴다.
+ */
+
+/* 시작 카드: 상대 급수 줄 아래에 [초로 두기] [한으로 두기]. */
+.coach-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.coach-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 칸의 머리 한 줄("큰 실수입니다.", "이겼습니다."). 패널 제목과 같은 20/600, 등급이 붙으면 등급 색. */
+.coach-head {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--grade, var(--text));
+}
+
+/*
+ * 단추 줄. 첫 단추(주 단추)가 한 줄을 다 쓰고 나머지 둘이 반씩 선다 - 320 폭에서 셋을 한 줄에 두면
+ * "최선수 보기" 가 줄어 글자가 넘친다. 둘뿐이면(two) 반씩 한 줄이다(끝내기의 단추 줄과 같다).
+ */
+.coach-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.coach-actions > button {
+  padding: 0 8px;
+}
+
+.coach-actions > button:first-child {
+  grid-column: 1 / -1;
+}
+
+.coach-actions.two > button:first-child {
+  grid-column: auto;
+}
+
+/* 판 요약: 등급 이름과 개수. 좁으면 다음 줄로 흐른다. 등급 이름은 복기와 같은 등급 색. */
+.coach-tally {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.coach-tally span {
+  color: var(--grade, var(--muted));
+  font-weight: 600;
+}
+
+.coach-tally b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}

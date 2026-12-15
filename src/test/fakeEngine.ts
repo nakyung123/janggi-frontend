@@ -72,6 +72,12 @@ export class FakeEngine {
 
   /** 탐색이 내놓을 수를 바꿔치기한다. null 이면 가짜 규칙이 낸 수를 쓴다. searchmoves 를 지키지 않는다. */
   bestAnswer: ((ref: PositionRef) => string | null) | null = null;
+  /**
+   * true 면 stop() 이 붙잡아 둔 한 국면 탐색(holdOnce)을 끊는다. 진짜 엔진은 stop 이 돌고 있는 analyzeOnce 를
+   * 끊어 그때까지의 얕은 답을 내고, 단일 스레드는 최선수 없는 답을 낸다(engine.ts 의 stop·interrupt). 끊긴 답은
+   * 줄도 최선수도 없게 보내고 cutOnce 를 센다. 기본은 꺼짐 - 다른 시험은 stop 이 analyzeOnce 를 건드리지 않는 채로 둔다.
+   */
+  honorStop = false;
 
   // --- 기록 ------------------------------------------------------------------
 
@@ -85,11 +91,13 @@ export class FakeEngine {
   probes: string[] = [];
   /** 한 국면 탐색(analyzeOnce, 복기·힌트가 쓴다)을 받은 차례대로. 그때의 실력 손잡이와 탐색량까지. */
   onceCalls: { key: string; skill: number; limits: SearchLimits; answer: string | null }[] = [];
+  /** honorStop 일 때 stop() 이 끊은 한 국면 탐색의 수. */
+  cutOnce = 0;
 
   private options: EngineOptions = { threads: 1, hashMb: 16, multiPV: 1, skill: 20, variant: "janggi" };
   private gen = 0;
   private held: (() => void)[] = [];
-  private heldOnce: (() => void)[] = [];
+  private heldOnce: { send: () => void; cut: () => void }[] = [];
   private heldSearch: (() => void)[] = [];
 
   /** 테스트를 시작할 때마다 손잡이와 기록을 처음으로 돌린다. */
@@ -105,6 +113,8 @@ export class FakeEngine {
     this.heldSearch = [];
     this.probes = [];
     this.bestAnswer = null;
+    this.honorStop = false;
+    this.cutOnce = 0;
     this.searches = [];
     this.limits = [];
     this.answers = [];
@@ -143,7 +153,7 @@ export class FakeEngine {
     this.holdOnce = false;
     const held = this.heldOnce;
     this.heldOnce = [];
-    for (const send of held) send();
+    for (const h of held) h.send();
   }
 
   // --- App 이 부르는 것 -------------------------------------------------------
@@ -217,11 +227,18 @@ export class FakeEngine {
         : []
     );
     if (!this.holdOnce) return answer;
-    return new Promise((resolve) => this.heldOnce.push(() => resolve(answer)));
+    return new Promise((resolve) =>
+      this.heldOnce.push({ send: () => resolve(answer), cut: () => resolve(snapshotOf(null)) })
+    );
   }
 
   async stop(): Promise<void> {
     this.gen++;
+    if (!this.honorStop) return;
+    const held = this.heldOnce;
+    this.heldOnce = [];
+    this.cutOnce += held.length;
+    for (const h of held) h.cut();
   }
 
   async firstIllegalMove(_variant: Variant, _startFen: string, _moves: string[]): Promise<number | null> {
