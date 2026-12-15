@@ -59,6 +59,7 @@ import { useAnalysisBoard } from "./hooks/useAnalysisBoard";
 import { useMistakes } from "./hooks/useMistakes";
 import { useBoardFit } from "./hooks/useBoardFit";
 import { useEndgame } from "./hooks/useEndgame";
+import { useCoach } from "./hooks/useCoach";
 import { useClockTicking, useGameClock } from "./hooks/useGameClock";
 import { useKeyboard } from "./hooks/useKeyboard";
 import { useNarrow } from "./hooks/useNarrow";
@@ -380,11 +381,25 @@ export default function App() {
     },
   });
 
+  /*
+   * 코치 대국 - AI 와 한 판을 두며 내 수마다 등급을 본다. 엔진은 이 화면일 때만 넘기고, 규칙은 대국 화면의 규칙이다.
+   * 실력은 AI 가 둘 차례(aiSearching)에만 그 판의 급수이고, 내 수를 재는 동안은 20 이다(아래 options).
+   * 기보 목록·전적에 넣지 않는다(hooks/useCoach 머리 주석).
+   */
+  const coach = useCoach({
+    engine: mode === "coach" ? engine : null,
+    engineStatus: status,
+    active: mode === "coach",
+    variant: prefs.variant,
+  });
+
   const options: EngineOptions = useMemo(
     () => ({
       ...prefs,
       variant:
-        mode === "analysis"
+        mode === "coach"
+          ? coach.variant
+          : mode === "analysis"
           ? analysis.variant
           : endgameGroup
             ? endgame.variant
@@ -395,9 +410,20 @@ export default function App() {
       multiPV: mode === "analysis" ? ANALYSIS_LINES : 1,
       // 제 차례가 아니면 가장 센 값이다. 합법수·장군만 물을 때는 실력이 상관없고, 힌트(useHint)는
       // 이 값으로 찾는다 - 상대 급수의 세기로 찾으면 일부러 고른 나쁜 수를 가르친다.
-      skill: engineTurn ? engineLevel.skill : 20,
+      // 코치 대국은 화면이 대국 탭이 아니라 engineTurn 이 늘 거짓이다. 그래서 코치를 먼저 본다.
+      skill:
+        mode === "coach"
+          ? coach.aiSearching
+            ? levelById(coach.levelId).skill
+            : 20
+          : engineTurn
+            ? engineLevel.skill
+            : 20,
     }),
-    [prefs, variant, engineTurn, engineLevel.skill, mode, analysis.variant, endgameGroup, endgame.variant, mistakes.variant]
+    [
+      prefs, variant, engineTurn, engineLevel.skill, mode, analysis.variant, endgameGroup, endgame.variant,
+      mistakes.variant, coach.variant, coach.aiSearching, coach.levelId,
+    ]
   );
 
   /** 탐색을 다시 걸어야 하는지 가리는 열쇠. 이 값이 바뀔 때만 useAnalysis 가 새로 묻는다. */
@@ -1196,7 +1222,7 @@ export default function App() {
 
       {Page ? (
         <main className="page">
-          <Page games={games} server={server} analysis={analysis} endgame={endgame} mistakes={mistakes} />
+          <Page games={games} server={server} analysis={analysis} endgame={endgame} mistakes={mistakes} coach={coach} />
         </main>
       ) : booting ? (
         <main className="page">
