@@ -117,6 +117,26 @@ describe("멈춤", () => {
     expect(fake().onceCalls.filter((c) => c.key === START_KEY)).toHaveLength(1);
   });
 
+  it("재는 동안과 멈춘 동안에는 무르기가 잠기고, 내 차례가 되면 풀린다", async () => {
+    // 판 조작 줄(BoardControls)은 cursor <= first 이면 [처음으로]·[무르기]를 잠근다.
+    const hook = 띄운다();
+    await 연다(hook);
+    await waitFor(() => expect(fake().onceCalls).toHaveLength(1));
+    fake().holdOnce = true;
+    둔다(hook, "a4a5");
+    expect(hook.result.current.phase).toBe("measuring");
+    expect(hook.result.current.controls.first).toBe(hook.result.current.controls.cursor);
+    act(() => fake().releaseOnce());
+    await waitFor(() => expect(hook.result.current.phase).toBe("paused"));
+    expect(hook.result.current.controls.cursor).toBe(1);
+    expect(hook.result.current.controls.first).toBe(1);
+
+    act(() => hook.result.current.keep());
+    await waitFor(() => expect(hook.result.current.controls.last).toBe(2));
+    await waitFor(() => expect(hook.result.current.phase).toBe("mine"));
+    expect(hook.result.current.controls.first).toBe(0);
+  });
+
   it("그대로 두기면 AI 가 둔다", async () => {
     const hook = 띄운다();
     await 연다(hook);

@@ -79,7 +79,11 @@ export interface CoachBoard {
   status: GameStatus;
   /** bestMove: 아쉬운 수·[최선수 보기]·힌트의 화살표 */
   view: EndgameBoardView;
-  controls: EndgameControls;
+  /**
+   * 판 조작 줄. first 는 되짚을 수 있는 가장 앞 칸이다. 재는 중·멈춤에는 지금 칸으로 두어 [처음으로]·[무르기]를
+   * 잠근다 - 그동안 무르기는 아무 일도 하지 않는다(멈춤에는 제 단추 셋이 있다).
+   */
+  controls: EndgameControls & { first: number };
   /** 마지막으로 매긴 내 수. 다음 내 수를 두면 바뀐다. */
   review: ReviewedMove | null;
   /** paused 에서: 내 수를 물리고 mine */
@@ -495,8 +499,9 @@ export function useCoach(options: Options): CoachBoard {
     flyMove: fly && fly.ply === cursor ? fly : null,
   };
 
-  const controls: EndgameControls = {
+  const controls: CoachBoard["controls"] = {
     cursor,
+    first: phase === "measuring" || phase === "paused" ? cursor : 0,
     last: tip,
     finished: result !== null,
     canPass: myTurn && touch.passSquare !== null,
