@@ -4,13 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      탭 아이콘. 나무색 팔각 장기알에 초(楚) 한 글자.
-      파일 대신 데이터 URI 로 박아 둔다. COEP require-corp 아래에서는 바깥에서
-      받아오는 것이 막힐 수 있고, 이 도구는 인터넷 없이도 돌아야 한다.
+      탭 아이콘. 나무색 팔각 장기알에 초(楚) 한 글자(public/favicon.svg).
+      파일로 둔다. 구글은 검색 결과 옆 아이콘을 이 주소에서 따로 받아 가고, 페이지 안에
+      박은 데이터 URI 는 받아 가지 않는다. 같은 출처라 COEP require-corp 와 CSP img-src
+      'self' 에 걸리지 않는다.
     -->
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cpolygon%20points='22.6,3%2029,9.4%2029,22.6%2022.6,29%209.4,29%203,22.6%203,9.4%209.4,3'%20fill='%23f7f2e4'%20stroke='%23a9742f'%20stroke-width='2'/%3E%3Ctext%20x='16'%20y='23'%20font-size='19'%20font-family='serif'%20font-weight='700'%20text-anchor='middle'%20fill='%2315653c'%3E%E6%A5%9A%3C/text%3E%3C/svg%3E"
+      type="image/svg+xml"
+      href="/favicon.svg"
     />
     <!--
       검색에 걸리게 하는 자리(제목 · 설명 · 대표 주소 · 꼬리표).
@@ -26,7 +28,7 @@
     <title>장기 AI - 무료 온라인 장기 대국과 복기</title>
     <meta
       name="description"
-      content="설치와 가입 없이 브라우저에서 바로 두는 무료 장기. 18급부터 9단까지 27단계 AI와 대국하고, 끝난 판은 AI가 수마다 등급과 승률 변화로 복기해 줍니다."
+      content="설치와 가입 없이 브라우저에서 바로 두는 무료 장기. 18급부터 9단까지 27단계 AI와 대국하고 수마다 복기합니다. 둘 때마다 알려 주는 코치 대국, 외통 문제, 기물·규칙 배우기도 있습니다."
     />
     <!-- 같은 쪽이 주소 여러 개(?ref=… 따위)로 잡혀도 이 주소 하나로 셈하게 한다. -->
     <link rel="canonical" href="https://janggi-ai.vercel.app/" />
@@ -48,10 +50,19 @@
         "@type": "WebApplication",
         "name": "장기 AI",
         "url": "https://janggi-ai.vercel.app/",
-        "description": "설치와 가입 없이 브라우저에서 바로 두는 무료 장기. 18급부터 9단까지 27단계 AI와 대국하고, 끝난 판은 AI가 수마다 등급과 승률 변화로 복기해 줍니다.",
+        "description": "설치와 가입 없이 브라우저에서 바로 두는 무료 장기. 18급부터 9단까지 27단계 AI와 대국하고 수마다 복기합니다. 둘 때마다 알려 주는 코치 대국, 외통 문제, 기물·규칙 배우기도 있습니다.",
         "applicationCategory": "GameApplication",
         "operatingSystem": "Any",
         "browserRequirements": "자바스크립트와 WebAssembly 를 지원하는 브라우저",
+        "featureList": [
+          "18급부터 9단까지 27단계 AI 대국",
+          "수마다 등급과 승률 변화를 알려 주는 AI 복기",
+          "내 수마다 바로 알려 주는 코치 대국",
+          "외통 문제, 오늘의 문제, 시간 도전, 내 실수 문제",
+          "기물, 규칙, 용어, 좌표, 포진 배우기",
+          "분석판, 끝내기, 국면 연습",
+          "기보 저장과 내 전적"
+        ],
         "inLanguage": "ko",
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
@@ -77,7 +88,7 @@
     <meta property="og:title" content="장기 AI" />
     <meta
       property="og:description"
-      content="브라우저에서 바로 두는 장기. 급수를 골라 AI와 두고, 끝나면 한 수씩 되짚습니다."
+      content="브라우저에서 바로 두는 장기. 급수를 골라 AI와 두고 복기하고, 문제를 풀고, 규칙을 배웁니다."
     />
     <meta property="og:url" content="https://janggi-ai.vercel.app/" />
     <meta property="og:image" content="https://janggi-ai.vercel.app/og.png" />
@@ -103,6 +114,10 @@
         <p>
           설치와 가입 없이 브라우저에서 바로 두는 무료 온라인 장기입니다. 18급부터 9단까지
           27단계 AI와 대국하고, 끝난 판은 AI가 한 수씩 복기해 줍니다.
+        </p>
+        <p>
+          둘 때마다 등급을 알려 주는 코치 대국, 외통 문제와 오늘의 문제, 기물·규칙·포진
+          배우기, 분석판과 끝내기 연습도 있습니다.
         </p>
         <p>
           이 앱은 자바스크립트를 켜야 움직입니다.
